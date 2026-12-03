@@ -2,7 +2,7 @@
 
 ## Resumen
 
-Una breve descripción de la fuente de datos, incluyendo su origen, propósito y el tipo de datos que contiene.
+AdventureWorks Core constituye la base de datos que recoge las operaciones principales de la empresa AdventureWorks. Incluye distintos dominios que agrupan las entidades y relaciones vinculadas con las ventas, compras, productos, entidades comerciales, envíos y ubicaciones, entre otros. Cada uno de estos ámbitos se analizará en detalle a lo largo de la documentación.
 
 ## Modelo conceptual
 
