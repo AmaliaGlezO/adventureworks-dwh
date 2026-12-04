@@ -14,760 +14,976 @@ Una representación lógica del modelo de datos de AdventureWorks.
 
 ## Catálogo de datos
 
-### Address
+La fuente de datos **Adventureworks** en **PostgreSQL** fue cargada desde el repositorio `adventure-works-postgres` / script `install.sql` de Lorin Thwaits, basado en AdventureWorks 2014 OLTP. Contiene **68 tablas** repartidas en cinco esquemas:
 
-Direcciones asociadas a personas y entidades comerciales.
+* `humanresources` (6 tablas)
+* `person` (13 tablas)
+* `production` (25 tablas)
+* `purchasing` (5 tablas)
+* `sales` (19 tablas)
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+<!-- Las tablas siguientes corresponden al catálogo heredado y no representan el conjunto limitado utilizado en el análisis actual. -->
+
+### Alcance exacto del análisis
+
+La base contiene 68 tablas en cinco esquemas, pero para las dos decisiones que timamos (D2 y D10) con el análisis realizado en `data-analysis.ipynb` se seleccionaron estas nueve tablas:
+
+- `production.productcategory`
+- `production.productsubcategory`
+- `production.product`
+- `production.productinventory`
+- `sales.salesterritory`
+- `sales.specialoffer`
+- `sales.specialofferproduct`
+- `sales.salesorderheader`
+- `sales.salesorderdetail`
+
+
+### production.productcategory
+
+Agrupa los productos en categorías comerciales.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| AddressID | int | NOT NULL | PK | Identificador único de la dirección. |
-| AddressLine1 | nvarchar(60) | NOT NULL | — | Primera línea de la dirección. |
-| AddressLine2 | nvarchar(60) | NULL | — | Línea secundaria opcional de la dirección. |
-| City | nvarchar(30) | NOT NULL | — | Ciudad. |
-| StateProvinceID | int | NOT NULL | FK | Provincia o estado asociado. |
-| PostalCode | nvarchar(15) | NOT NULL | — | Código postal. |
-| SpatialLocation | geography | NULL | — | Ubicación geográfica. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productcategoryid | integer | NOT NULL, secuencia | PK | Identificador único de la categoría. |
+| name | character varying | NOT NULL | — | Nombre de la categoría. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### AddressType
+### production.productsubcategory
 
-Tipos de dirección asociados a entidades comerciales.
+Clasifica productos dentro de una categoría principal.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| AddressTypeID | int | NOT NULL | PK | Identificador único del tipo de dirección. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del tipo de dirección, como envío o facturación. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productsubcategoryid | integer | NOT NULL, secuencia | PK | Identificador único de la subcategoría. |
+| productcategoryid | integer | NOT NULL | FK | Categoría principal. |
+| name | character varying | NOT NULL | — | Nombre de la subcategoría. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### BillOfMaterials
+### production.product
 
-Lista de componentes necesarios para fabricar o ensamblar un producto.
+Maestra de productos comercializados o utilizados en fabricación.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BillOfMaterialsID | int | NOT NULL | PK | Identificador único de la lista de materiales. |
-| ProductAssemblyID | int | NOT NULL | FK | Producto ensamblado. |
-| ComponentID | int | NOT NULL | FK | Componente utilizado en el ensamblaje. |
-| StartDate | datetime | NOT NULL | — | Fecha de inicio de vigencia. |
-| EndDate | datetime | NULL | — | Fecha de finalización de vigencia. |
-| UnitMeasureCode | nchar(3) | NOT NULL | FK | Unidad de medida del componente. |
-| BOMLevel | smallint | NOT NULL | — | Nivel jerárquico dentro del ensamblaje. |
-| PerAssemblyQty | decimal(8,2) | NOT NULL, DEFAULT 1.00 | — | Cantidad del componente por unidad ensamblada. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productid | integer | NOT NULL, secuencia | PK | Identificador único del producto. |
+| name | character varying(50) | NOT NULL | — | Nombre del producto. |
+| productnumber | character varying(25) | NOT NULL, UNIQUE | — | Número o código del producto. |
+| makeflag | boolean | NOT NULL, DEFAULT true | — | Indica si se fabrica internamente. |
+| finishedgoodsflag | boolean | NOT NULL, DEFAULT true | — | Indica si es producto terminado. |
+| color | character varying(15) | NULL | — | Color del producto. |
+| safetystocklevel | smallint | NOT NULL | — | Inventario mínimo de seguridad. |
+| reorderpoint | smallint | NOT NULL | — | Nivel que activa el reabastecimiento. |
+| standardcost | numeric | NOT NULL | — | Costo estándar. |
+| listprice | numeric | NOT NULL | — | Precio de lista. |
+| size | character varying(5) | NULL | — | Tamaño del producto. |
+| sizeunitmeasurecode | character varying(3) | NULL | FK | Unidad de medida del tamaño. |
+| weightunitmeasurecode | character varying(3) | NULL | FK | Unidad de medida del peso. |
+| weight | numeric(8,2) | NULL | — | Peso del producto. |
+| productsubcategoryid | integer | NULL | FK | Subcategoría del producto. |
+| productmodelid | integer | NULL | FK | Modelo asociado. |
+| sellstartdate | timestamp | NOT NULL | — | Inicio de venta. |
+| sellenddate | timestamp | NULL | — | Fin de venta. |
+| discontinueddate | timestamp | NULL | — | Fecha de descontinuación. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### BusinessEntity
+### production.productinventory
 
-Entidad comercial genérica que puede representar una persona, tienda, proveedor u otra organización.
+Inventario físico por producto y ubicación.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK | Identificador único de la entidad comercial. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productid | integer | NOT NULL | PK, FK | Producto almacenado. |
+| locationid | smallint | NOT NULL | PK, FK | Ubicación física. |
+| shelf | character varying(10) | NOT NULL | PK | Estante. |
+| bin | smallint | NOT NULL | PK | Contenedor. |
+| quantity | smallint | NOT NULL, DEFAULT 0 | — | Cantidad disponible. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### BusinessEntityAddress
+### sales.salesterritory
 
-Asocia una entidad comercial con una dirección y su tipo.
+Territorios utilizados para las operaciones de venta.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Entidad comercial asociada. |
-| AddressID | int | NOT NULL | PK, FK | Dirección asociada. |
-| AddressTypeID | int | NOT NULL | PK, FK | Tipo de dirección. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| territoryid | integer | NOT NULL, secuencia | PK | Identificador del territorio. |
+| name | character varying(50) | NOT NULL | — | Nombre del territorio. |
+| countryregioncode | character varying(3) | NOT NULL | FK | País o región asociada. |
+| group | character varying(50) | NOT NULL | — | Agrupación comercial. |
+| salesytd | numeric | NOT NULL | — | Ventas acumuladas del año. |
+| saleslastyear | numeric | NOT NULL | — | Ventas del año anterior. |
+| costytd | numeric | NOT NULL | — | Costos acumulados del año. |
+| costlastyear | numeric | NOT NULL | — | Costos del año anterior. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### BusinessEntityContact
+### sales.specialoffer
 
-Asocia una entidad comercial con una persona de contacto.
+Promociones y descuentos aplicables a productos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Entidad comercial asociada. |
-| PersonID | int | NOT NULL | PK, FK | Persona de contacto. |
-| ContactTypeID | int | NOT NULL | PK, FK | Tipo de relación de contacto. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| specialofferid | integer | NOT NULL, secuencia | PK | Identificador de la oferta. |
+| description | character varying(255) | NOT NULL | — | Descripción de la promoción. |
+| discountpct | numeric | NOT NULL | — | Porcentaje de descuento. |
+| type | character varying(50) | NOT NULL | — | Tipo de oferta. |
+| category | character varying(50) | NOT NULL | — | Categoría de la oferta. |
+| startdate | timestamp | NOT NULL | — | Inicio de vigencia. |
+| enddate | timestamp | NOT NULL | — | Fin de vigencia. |
+| minqty | integer | NOT NULL | — | Cantidad mínima requerida. |
+| maxqty | integer | NULL | — | Cantidad máxima permitida. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ContactType
+### sales.specialofferproduct
 
-Clasifica la relación de una persona con una entidad comercial.
+Relación entre ofertas especiales y productos elegibles.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ContactTypeID | int | NOT NULL | PK | Identificador del tipo de contacto. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del tipo de contacto. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| specialofferid | integer | NOT NULL | PK, FK | Oferta asociada. |
+| productid | integer | NOT NULL | PK, FK | Producto incluido. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### CountryRegion
+### sales.salesorderheader
 
-Países y regiones utilizadas en direcciones y territorios.
+Encabezado de las órdenes de venta.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| CountryRegionCode | nvarchar(3) | NOT NULL | PK | Código de país o región. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del país o región. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| salesorderid | integer | NOT NULL, secuencia | PK | Identificador de la orden. |
+| revisionnumber | smallint | NOT NULL, DEFAULT 0 | — | Revisión del pedido. |
+| orderdate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de la orden. |
+| duedate | timestamp | NOT NULL | — | Fecha esperada de entrega. |
+| shipdate | timestamp | NULL | — | Fecha de envío. |
+| status | smallint | NOT NULL, DEFAULT 1 | — | Estado del pedido. |
+| onlineorderflag | boolean | NOT NULL, DEFAULT true | — | Indica venta en línea. |
+| salesordernumber | character varying(25) | NOT NULL | — | Número visible de la orden. |
+| purchaseordernumber | character varying(25) | NULL | — | Orden de compra del cliente. |
+| accountnumber | character varying(15) | NULL | — | Cuenta del cliente. |
+| customerid | integer | NOT NULL | FK | Cliente asociado. |
+| salespersonid | integer | NULL | FK | Vendedor asociado. |
+| territoryid | integer | NULL | FK | Territorio de ventas. |
+| billtoaddressid | integer | NOT NULL | FK | Dirección de facturación. |
+| shiptoaddressid | integer | NOT NULL | FK | Dirección de envío. |
+| shipmethodid | integer | NOT NULL | FK | Método de envío. |
+| creditcardid | integer | NULL | FK | Tarjeta utilizada. |
+| creditcardapprovalcode | character varying(15) | NULL | — | Código de aprobación. |
+| currencyrateid | integer | NULL | FK | Tasa de cambio aplicada. |
+| subtotal | numeric | NOT NULL | — | Subtotal. |
+| taxamt | numeric | NOT NULL | — | Impuestos. |
+| freight | numeric | NOT NULL | — | Costo de envío. |
+| totaldue | numeric | NOT NULL, COMPUTED | — | Total a pagar. |
+| comment | character varying(128) | NULL | — | Comentarios. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### CountryRegionCurrency
+### sales.salesorderdetail
 
-Relación entre países o regiones y las monedas aceptadas.
+Líneas individuales de las órdenes de venta.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| CountryRegionCode | nvarchar(3) | NOT NULL | PK, FK | País o región asociada. |
-| CurrencyCode | nchar(3) | NOT NULL | PK, FK | Moneda asociada. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| salesorderid | integer | NOT NULL | PK, FK | Orden asociada. |
+| salesorderdetailid | integer | NOT NULL, secuencia | PK | Línea de la orden. |
+| carriertrackingnumber | character varying(25) | NULL | — | Número de rastreo. |
+| orderqty | smallint | NOT NULL | — | Cantidad vendida. |
+| productid | integer | NOT NULL | FK | Producto vendido. |
+| specialofferid | integer | NOT NULL | FK | Oferta aplicada. |
+| unitprice | numeric | NOT NULL | — | Precio unitario. |
+| unitpricediscount | numeric | NOT NULL, DEFAULT 0 | — | Descuento unitario. |
+| linetotal | numeric | NOT NULL, COMPUTED | — | Total calculado de la línea. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### CreditCard
+## Catálogo de datos del resto de tablas
 
-Tarjetas de crédito utilizadas en compras y ventas.
+Las tablas siguientes completan el catálogo de AdventureWorks Core. Los tipos, predeterminados y claves corresponden al esquema PostgreSQL analizado.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+### Esquema `humanresources`
+
+#### Department
+
+Agrupa puestos de trabajo por áreas funcionales.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| CreditCardID | int | NOT NULL | PK | Identificador único de la tarjeta. |
-| CardType | nvarchar(50) | NOT NULL | — | Tipo de tarjeta. |
-| CardNumber | nvarchar(25) | NOT NULL, UNIQUE | — | Número de tarjeta. |
-| ExpMonth | tinyint | NOT NULL, entre 1 y 12 | — | Mes de expiración. |
-| ExpYear | smallint | NOT NULL | — | Año de expiración. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| departmentid | integer | NOT NULL, secuencia | PK | Identificador del departamento. |
+| name | Name | NOT NULL | — | Nombre del departamento. |
+| groupname | Name | NOT NULL | — | Grupo administrativo al que pertenece. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### Culture
+#### Employee
 
-Culturas utilizadas para traducir y localizar información.
+Información laboral y personal de los empleados.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| CultureID | nchar(6) | NOT NULL | PK | Identificador de la cultura. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre descriptivo de la cultura. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Identificador enlazado a persona y entidad comercial. |
+| nationalidnumber | varchar(15) | NOT NULL | — | Número nacional de identificación. |
+| loginid | varchar(256) | NOT NULL | — | Identificador de inicio de sesión. |
+| jobtitle | varchar(50) | NOT NULL | — | Cargo del empleado. |
+| birthdate | date | NOT NULL | — | Fecha de nacimiento. |
+| maritalstatus | char(1) | NOT NULL | — | Estado civil. |
+| gender | char(1) | NOT NULL | — | Género. |
+| hiredate | date | NOT NULL | — | Fecha de contratación. |
+| salariedflag | Flag | NOT NULL, DEFAULT true | — | Indica si el empleado es asalariado. |
+| vacationhours | smallint | NOT NULL, DEFAULT 0 | — | Horas acumuladas de vacaciones. |
+| sickleavehours | smallint | NOT NULL, DEFAULT 0 | — | Horas acumuladas por enfermedad. |
+| currentflag | Flag | NOT NULL, DEFAULT true | — | Indica si el empleado está activo. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+| organizationnode | varchar | NULL, DEFAULT '/' | — | Ruta jerárquica dentro de la organización. |
 
-### Currency
+#### EmployeeDepartmentHistory
 
-Monedas utilizadas en transacciones comerciales.
+Historial de asignaciones de empleados a departamentos y turnos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| CurrencyCode | nchar(3) | NOT NULL | PK | Código ISO de la moneda. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre de la moneda. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Empleado asignado. |
+| departmentid | smallint | NOT NULL | PK, FK | Departamento asignado. |
+| shiftid | smallint | NOT NULL | PK, FK | Turno asociado. |
+| startdate | date | NOT NULL | PK | Inicio de la asignación. |
+| enddate | date | NULL | — | Fin de la asignación. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### CurrencyRate
+#### EmployeePayHistory
 
-Tasas de cambio entre pares de monedas en una fecha determinada.
+Historial de tasas salariales de los empleados.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| CurrencyRateID | int | NOT NULL | PK | Identificador único de la tasa. |
-| CurrencyRateDate | datetime | NOT NULL | — | Fecha de la tasa de cambio. |
-| FromCurrencyCode | nchar(3) | NOT NULL | FK | Moneda de origen. |
-| ToCurrencyCode | nchar(3) | NOT NULL | FK | Moneda de destino. |
-| AverageRate | money | NOT NULL, mayor que 0 | — | Tasa promedio. |
-| EndOfDayRate | money | NOT NULL, mayor que 0 | — | Tasa de cierre. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Empleado asociado. |
+| ratechangedate | timestamp | NOT NULL | PK | Fecha del cambio de salario. |
+| rate | numeric | NOT NULL | — | Nueva tasa de salario. |
+| payfrequency | smallint | NOT NULL | — | Frecuencia de pago. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### Customer
+#### JobCandidate
 
-Clientes individuales o corporativos de la empresa.
+Candidatos registrados para posibles puestos de trabajo.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| CustomerID | int | NOT NULL | PK | Identificador único del cliente. |
-| PersonID | int | NULL | FK | Persona asociada, si el cliente es individual. |
-| StoreID | int | NULL | FK | Tienda asociada, si el cliente es corporativo. |
-| TerritoryID | int | NULL | FK | Región de ventas asociada. |
-| AccountNumber | varchar(10) | NOT NULL, UNIQUE | — | Número de cuenta del cliente. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| jobcandidateid | integer | NOT NULL, secuencia | PK | Identificador del candidato. |
+| businessentityid | integer | NULL | FK | Empleado asociado, cuando aplica. |
+| resume | xml | NULL | — | Currículum almacenado en XML. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### EmailAddress
+#### Shift
 
-Direcciones de correo electrónico asociadas a personas.
+Turnos laborales disponibles en la organización.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Persona asociada. |
-| EmailAddressID | int | NOT NULL | PK | Identificador de la dirección de correo. |
-| EmailAddress | nvarchar(50) | NOT NULL | — | Dirección de correo electrónico. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| shiftid | integer | NOT NULL, secuencia | PK | Identificador del turno. |
+| name | Name | NOT NULL | — | Nombre del turno. |
+| starttime | time | NOT NULL | — | Hora de inicio. |
+| endtime | time | NOT NULL | — | Hora de finalización. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### Employee
+### Esquema `person`
 
-Empleados de la empresa.
+#### Address
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+Direcciones utilizadas por personas y entidades comerciales.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Identificador del empleado. |
-| NationalIDNumber | nvarchar(15) | NOT NULL, UNIQUE | — | Número de identificación nacional. |
-| LoginID | nvarchar(256) | NOT NULL, UNIQUE | — | Credencial de acceso. |
-| JobTitle | nvarchar(50) | NOT NULL | — | Título del puesto. |
-| BirthDate | date | NOT NULL | — | Fecha de nacimiento. |
-| MaritalStatus | nchar(1) | NOT NULL, S/M | — | Estado civil. |
-| Gender | nchar(1) | NOT NULL, M/F | — | Género. |
-| HireDate | date | NOT NULL | — | Fecha de contratación. |
-| SalariedFlag | bit | NOT NULL | — | Indica si el empleado es asalariado. |
-| VacationHours | smallint | NOT NULL, mayor o igual que 0 | — | Horas acumuladas de vacaciones. |
-| SickLeaveHours | smallint | NOT NULL, mayor o igual que 0 | — | Horas acumuladas de licencia médica. |
-| CurrentFlag | bit | NOT NULL, DEFAULT 1 | — | Indica si el empleado está activo. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| addressid | integer | NOT NULL, secuencia | PK | Identificador único de la dirección. |
+| addressline1 | varchar(60) | NOT NULL | — | Línea principal de la dirección. |
+| addressline2 | varchar(60) | NULL | — | Línea secundaria opcional. |
+| city | varchar(30) | NOT NULL | — | Ciudad. |
+| stateprovinceid | integer | NOT NULL | FK | Provincia o estado asociado. |
+| postalcode | varchar(15) | NOT NULL | — | Código postal. |
+| spatiallocation | varchar(44) | NULL | — | Ubicación geográfica cargada. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### Illustration
+#### AddressType
 
-Contenido gráfico asociado a modelos de productos.
+Tipos de dirección asociados a una entidad comercial.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| IllustrationID | int | NOT NULL | PK | Identificador único de la ilustración. |
-| Diagram | xml | NULL | — | Contenido gráfico en formato XML. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| addresstypeid | integer | NOT NULL, secuencia | PK | Identificador del tipo de dirección. |
+| name | Name | NOT NULL | — | Nombre del tipo de dirección. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### JobCandidate
+#### BusinessEntity
 
-Personas candidatas a puestos de empleo.
+Entidad comercial genérica que identifica personas, tiendas y proveedores.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| JobCandidateID | int | NOT NULL | PK | Identificador del candidato. |
-| BusinessEntityID | int | NULL | FK | Empleado asociado, cuando aplica. |
-| Resume | xml | NULL | — | Currículum del candidato. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL, secuencia | PK | Identificador común de la entidad comercial. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### Location
+#### BusinessEntityAddress
 
-Ubicaciones físicas utilizadas en producción e inventario.
+Relaciona entidades comerciales con direcciones y tipos de dirección.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| LocationID | smallint | NOT NULL | PK | Identificador de la ubicación. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre de la ubicación. |
-| CostRate | smallmoney | NOT NULL, mayor o igual que 0 | — | Costo por unidad de tiempo. |
-| Availability | decimal(8,2) | NOT NULL, entre 0 y 100 | — | Porcentaje de disponibilidad. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Entidad asociada. |
+| addressid | integer | NOT NULL | PK, FK | Dirección asociada. |
+| addresstypeid | integer | NOT NULL | PK, FK | Tipo de dirección. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### Password
+#### BusinessEntityContact
 
-Credenciales de autenticación asociadas a una persona.
+Relaciona entidades comerciales con personas de contacto.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Persona asociada. |
-| PasswordHash | varchar(128) | NOT NULL | — | Hash de la contraseña. |
-| PasswordSalt | varchar(10) | NOT NULL | — | Sal utilizada para generar el hash. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Entidad asociada. |
+| personid | integer | NOT NULL | PK, FK | Persona de contacto. |
+| contacttypeid | integer | NOT NULL | PK, FK | Tipo de contacto. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### Person
+#### ContactType
 
-Individuos que pueden ser empleados, contactos, clientes o candidatos.
+Clasifica los tipos de relación de una persona con una entidad.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Identificador de la persona. |
-| PersonType | nchar(2) | NOT NULL, EM/SP/SC/IN/VC/GC | — | Tipo de persona. |
-| NameStyle | bit | NOT NULL, DEFAULT 0 | — | Estilo de presentación del nombre. |
-| Title | nvarchar(8) | NULL | — | Título honorífico. |
-| FirstName | nvarchar(50) | NOT NULL | — | Primer nombre. |
-| MiddleName | nvarchar(50) | NULL | — | Segundo nombre. |
-| LastName | nvarchar(50) | NOT NULL | — | Apellido. |
-| Suffix | nvarchar(10) | NULL | — | Sufijo del nombre. |
-| EmailPromotion | int | NOT NULL, DEFAULT 0 | — | Nivel de autorización para promociones por correo. |
-| AdditionalContactInfo | xml | NULL | — | Información adicional de contacto. |
-| Demographics | xml | NULL | — | Datos demográficos. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| contacttypeid | integer | NOT NULL, secuencia | PK | Identificador del tipo de contacto. |
+| name | Name | NOT NULL | — | Nombre del tipo de contacto. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### PersonCreditCard
+#### CountryRegion
 
-Relación entre personas y tarjetas de crédito.
+Catálogo de países y regiones geográficas.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Persona asociada. |
-| CreditCardID | int | NOT NULL | PK, FK | Tarjeta asociada. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| countryregioncode | varchar(3) | NOT NULL | PK | Código de país o región. |
+| name | Name | NOT NULL | — | Nombre del país o región. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### PersonPhone
+#### EmailAddress
+
+Direcciones de correo asociadas a personas.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| businessentityid | integer | NOT NULL | PK, FK | Persona asociada. |
+| emailaddressid | integer | NOT NULL, secuencia | PK | Identificador del correo. |
+| emailaddress | varchar(50) | NULL | — | Dirección electrónica. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### Password
+
+Datos criptográficos de autenticación asociados a una persona.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| businessentityid | integer | NOT NULL | PK, FK | Persona asociada. |
+| passwordhash | varchar(128) | NOT NULL | — | Hash de la contraseña. |
+| passwordsalt | varchar(10) | NOT NULL | — | Sal utilizada en el hash. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### Person
+
+Datos individuales de empleados, clientes, proveedores y contactos.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| businessentityid | integer | NOT NULL | PK, FK | Identificador de la persona. |
+| persontype | char(2) | NOT NULL | — | Tipo de persona. |
+| namestyle | NameStyle | NOT NULL, DEFAULT false | — | Estilo de presentación del nombre. |
+| title | varchar(8) | NULL | — | Título honorífico. |
+| firstname | Name | NOT NULL | — | Primer nombre. |
+| middlename | Name | NULL | — | Segundo nombre. |
+| lastname | Name | NOT NULL | — | Apellido. |
+| suffix | varchar(10) | NULL | — | Sufijo del nombre. |
+| emailpromotion | integer | NOT NULL, DEFAULT 0 | — | Nivel de autorización para promociones. |
+| additionalcontactinfo | xml | NULL | — | Información adicional de contacto. |
+| demographics | xml | NULL | — | Datos demográficos. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### PersonPhone
 
 Números telefónicos asociados a personas.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Persona asociada. |
-| PhoneNumber | nvarchar(25) | NOT NULL | PK | Número telefónico. |
-| PhoneNumberTypeID | int | NOT NULL | PK, FK | Tipo de número telefónico. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Persona asociada. |
+| phonenumber | Phone | NOT NULL | PK | Número telefónico. |
+| phonenumbertypeid | integer | NOT NULL | PK, FK | Tipo de teléfono. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### PhoneNumberType
+#### PhoneNumberType
 
-Tipos de números telefónicos.
+Catálogo de tipos de números telefónicos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| PhoneNumberTypeID | int | NOT NULL | PK | Identificador del tipo. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del tipo de teléfono. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| phonenumbertypeid | integer | NOT NULL, secuencia | PK | Identificador del tipo. |
+| name | Name | NOT NULL | — | Nombre del tipo de teléfono. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### Product
+#### StateProvince
 
-Productos vendidos o utilizados en la fabricación de otros productos.
+Estados o provincias asociados a países y territorios de ventas.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductID | int | NOT NULL | PK | Identificador del producto. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del producto. |
-| ProductNumber | nvarchar(25) | NOT NULL, UNIQUE | — | Número de identificación comercial. |
-| MakeFlag | bit | NOT NULL, DEFAULT 1 | — | Indica si el producto se fabrica internamente. |
-| FinishedGoodsFlag | bit | NOT NULL, DEFAULT 1 | — | Indica si es un producto terminado. |
-| Color | nvarchar(15) | NULL | — | Color del producto. |
-| SafetyStockLevel | smallint | NOT NULL, mayor o igual que 0 | — | Inventario mínimo de seguridad. |
-| ReorderPoint | smallint | NOT NULL, mayor o igual que 0 | — | Nivel que activa el reabastecimiento. |
-| StandardCost | money | NOT NULL, mayor o igual que 0 | — | Costo estándar. |
-| ListPrice | money | NOT NULL, mayor o igual que 0 | — | Precio de lista. |
-| Size | nvarchar(5) | NULL | — | Tamaño del producto. |
-| SizeUnitMeasureCode | nchar(3) | NULL | FK | Unidad de medida del tamaño. |
-| WeightUnitMeasureCode | nchar(3) | NULL | FK | Unidad de medida del peso. |
-| Weight | decimal(8,2) | NULL, mayor o igual que 0 | — | Peso del producto. |
-| ProductModelID | int | NULL | FK | Modelo del producto. |
-| SellStartDate | datetime | NOT NULL | — | Fecha de inicio de venta. |
-| SellEndDate | datetime | NULL | — | Fecha de finalización de venta. |
-| DiscontinuedDate | datetime | NULL | — | Fecha de descontinuación. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| stateprovinceid | integer | NOT NULL, secuencia | PK | Identificador de la provincia o estado. |
+| stateprovincecode | char(3) | NOT NULL | — | Código de provincia o estado. |
+| countryregioncode | varchar(3) | NOT NULL | FK | País asociado. |
+| isonlystateprovinceflag | Flag | NOT NULL, DEFAULT true | — | Indica si es el único nombre provincial disponible. |
+| name | Name | NOT NULL | — | Nombre de la provincia o estado. |
+| territoryid | integer | NOT NULL | FK | Territorio de ventas asociado. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductCategory
+### Esquema `purchasing`
 
-Agrupa las subcategorías de productos.
+#### ProductVendor
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+Relaciona productos con proveedores y condiciones de suministro.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductCategoryID | int | NOT NULL | PK | Identificador de la categoría. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre de la categoría. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productid | integer | NOT NULL | PK, FK | Producto suministrado. |
+| businessentityid | integer | NOT NULL | PK, FK | Proveedor asociado. |
+| averageleadtime | integer | NOT NULL | — | Días promedio de entrega. |
+| standardprice | numeric | NOT NULL | — | Precio estándar acordado. |
+| lastreceiptcost | numeric | NULL | — | Costo de la última recepción. |
+| lastreceiptdate | timestamp | NULL | — | Fecha de la última recepción. |
+| minorderqty | integer | NOT NULL | — | Cantidad mínima de compra. |
+| maxorderqty | integer | NOT NULL | — | Cantidad máxima de compra. |
+| onorderqty | integer | NULL | — | Cantidad pendiente de recepción. |
+| unitmeasurecode | char(3) | NOT NULL | FK | Unidad de medida. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductCostHistory
+#### PurchaseOrderDetail
 
-Historial del costo estándar de los productos.
+Líneas de productos dentro de órdenes de compra.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductID | int | NOT NULL | PK, FK | Producto asociado. |
-| StartDate | datetime | NOT NULL | PK | Inicio de vigencia del costo. |
-| EndDate | datetime | NULL | — | Fin de vigencia del costo. |
-| StandardCost | money | NOT NULL, mayor o igual que 0 | — | Costo estándar vigente. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| purchaseorderid | integer | NOT NULL | PK, FK | Orden de compra asociada. |
+| purchaseorderdetailid | integer | NOT NULL, secuencia | PK | Identificador de la línea. |
+| duedate | timestamp | NOT NULL | — | Fecha esperada de entrega. |
+| orderqty | smallint | NOT NULL | — | Cantidad solicitada. |
+| productid | integer | NOT NULL | FK | Producto comprado. |
+| unitprice | numeric | NOT NULL | — | Precio unitario. |
+| linetotal | numeric | NOT NULL, COMPUTED | — | Total calculado de la línea. |
+| receivedqty | numeric(8,2) | NOT NULL | — | Cantidad recibida. |
+| rejectedqty | numeric(8,2) | NOT NULL | — | Cantidad rechazada. |
+| stockedqty | numeric(9,2) | NOT NULL, COMPUTED | — | Cantidad incorporada al inventario. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductDescription
+#### PurchaseOrderHeader
 
-Descripciones textuales de productos.
+Encabezado de las órdenes emitidas a proveedores.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductDescriptionID | int | NOT NULL | PK | Identificador de la descripción. |
-| Description | nvarchar(400) | NOT NULL | — | Texto descriptivo del producto. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| purchaseorderid | integer | NOT NULL, secuencia | PK | Identificador de la orden de compra. |
+| revisionnumber | smallint | NOT NULL, DEFAULT 0 | — | Revisión del documento. |
+| status | smallint | NOT NULL, DEFAULT 1 | — | Estado de la orden. |
+| employeeid | integer | NOT NULL | FK | Empleado responsable. |
+| vendorid | integer | NOT NULL | FK | Proveedor asociado. |
+| shipmethodid | integer | NOT NULL | FK | Método de envío. |
+| orderdate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de la orden. |
+| shipdate | timestamp | NULL | — | Fecha de envío. |
+| subtotal | numeric | NOT NULL | — | Subtotal. |
+| taxamt | numeric | NOT NULL | — | Impuestos. |
+| freight | numeric | NOT NULL | — | Flete. |
+| totaldue | numeric | NOT NULL, COMPUTED | — | Total a pagar. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductInventory
+#### ShipMethod
 
-Inventario físico de un producto en una ubicación determinada.
+Métodos de transporte disponibles para compras y ventas.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductID | int | NOT NULL | PK, FK | Producto asociado. |
-| LocationID | smallint | NOT NULL | PK, FK | Ubicación de inventario. |
-| Shelf | nvarchar(10) | NOT NULL | PK | Estante de almacenamiento. |
-| Bin | tinyint | NOT NULL | PK | Contenedor dentro del estante. |
-| Quantity | smallint | NOT NULL, mayor o igual que 0 | — | Cantidad disponible. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| shipmethodid | integer | NOT NULL, secuencia | PK | Identificador del método. |
+| name | Name | NOT NULL | — | Nombre del método de envío. |
+| shipbase | numeric | NOT NULL | — | Cargo base. |
+| shiprate | numeric | NOT NULL | — | Tarifa por unidad. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductListPriceHistory
+#### Vendor
+
+Proveedores que suministran productos y servicios.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| businessentityid | integer | NOT NULL | PK, FK | Identificador del proveedor. |
+| accountnumber | Name | NOT NULL | — | Número de cuenta del proveedor. |
+| name | Name | NOT NULL | — | Nombre del proveedor. |
+| creditrating | smallint | NOT NULL | — | Calificación crediticia. |
+| preferredvendorstatus | Flag | NOT NULL, DEFAULT true | — | Indica si es proveedor preferido. |
+| activeflag | Flag | NOT NULL, DEFAULT true | — | Indica si el proveedor está activo. |
+| purchasingwebserviceurl | varchar(255) | NULL | — | URL del servicio web de compras. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+### Esquema `production`
+
+#### BillOfMaterials
+
+Lista componentes requeridos para fabricar un producto.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| billofmaterialsid | integer | NOT NULL, secuencia | PK | Identificador de la estructura. |
+| productassemblyid | integer | NOT NULL | FK | Producto ensamblado. |
+| componentid | integer | NOT NULL | FK | Componente utilizado. |
+| startdate | timestamp | NOT NULL | — | Inicio de vigencia. |
+| enddate | timestamp | NULL | — | Fin de vigencia. |
+| unitmeasurecode | char(3) | NOT NULL | FK | Unidad de medida. |
+| bomlevel | smallint | NOT NULL | — | Nivel dentro de la jerarquía. |
+| perassemblyqty | numeric(8,2) | NOT NULL, DEFAULT 1 | — | Cantidad por ensamblaje. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### Culture
+
+Culturas disponibles para descripciones localizadas.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| cultureid | char(6) | NOT NULL | PK | Identificador de cultura. |
+| name | Name | NOT NULL | — | Nombre de la cultura. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### Document
+
+Documentos asociados a procesos o componentes.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| documentnode | varchar | NOT NULL | PK | Nodo jerárquico del documento. |
+| documentlevel | smallint | NULL | — | Nivel jerárquico. |
+| title | varchar(50) | NOT NULL | — | Título del documento. |
+| owner | integer | NOT NULL | — | Propietario del documento. |
+| folderflag | Flag | NOT NULL | — | Indica si es una carpeta. |
+| filename | varchar(400) | NOT NULL | — | Nombre del archivo. |
+| fileextension | char(8) | NOT NULL | — | Extensión del archivo. |
+| revision | char(5) | NOT NULL | — | Revisión del documento. |
+| changenumber | integer | NOT NULL | — | Número de cambio. |
+| status | smallint | NOT NULL | — | Estado del documento. |
+| documentsummary | varchar | NULL | — | Resumen textual. |
+| document | bytea | NULL | — | Contenido binario. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### Illustration
+
+Ilustraciones gráficas asociadas a modelos de producto.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| illustrationid | integer | NOT NULL, secuencia | PK | Identificador de la ilustración. |
+| diagram | xml | NULL | — | Diagrama almacenado en XML. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### Location
+
+Ubicaciones físicas utilizadas en manufactura e inventario.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| locationid | integer | NOT NULL, secuencia | PK | Identificador de ubicación. |
+| name | Name | NOT NULL | — | Nombre de la ubicación. |
+| costrate | numeric | NOT NULL | — | Costo operativo. |
+| availability | numeric(8,2) | NOT NULL | — | Capacidad disponible. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### ProductCostHistory
+
+Historial del costo estándar de cada producto.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| productid | integer | NOT NULL | PK, FK | Producto asociado. |
+| startdate | timestamp | NOT NULL | PK | Inicio de vigencia. |
+| enddate | timestamp | NULL | — | Fin de vigencia. |
+| standardcost | numeric | NOT NULL | — | Costo estándar. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### ProductDescription
+
+Descripciones comerciales utilizadas en catálogos.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| productdescriptionid | integer | NOT NULL, secuencia | PK | Identificador de la descripción. |
+| description | varchar(400) | NOT NULL | — | Texto descriptivo. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### ProductDocument
+
+Relaciona documentos con productos.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| productid | integer | NOT NULL | PK, FK | Producto asociado. |
+| documentnode | varchar | NOT NULL | PK, FK | Documento asociado. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### ProductListPriceHistory
 
 Historial de precios de lista de los productos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductID | int | NOT NULL | PK, FK | Producto asociado. |
-| StartDate | datetime | NOT NULL | PK | Inicio de vigencia del precio. |
-| EndDate | datetime | NULL | — | Fin de vigencia del precio. |
-| ListPrice | money | NOT NULL, mayor o igual que 0 | — | Precio de lista vigente. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productid | integer | NOT NULL | PK, FK | Producto asociado. |
+| startdate | timestamp | NOT NULL | PK | Inicio de vigencia. |
+| enddate | timestamp | NULL | — | Fin de vigencia. |
+| listprice | numeric | NOT NULL | — | Precio de lista. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductModel
+#### ProductModel
 
-Modelos conceptuales asociados a uno o varios productos.
+Modelos conceptuales asociados a productos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductModelID | int | NOT NULL | PK | Identificador del modelo. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del modelo. |
-| CatalogDescription | xml | NULL | — | Descripción para catálogos. |
-| Instructions | xml | NULL | — | Instrucciones de uso o ensamblaje. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productmodelid | integer | NOT NULL, secuencia | PK | Identificador del modelo. |
+| name | Name | NOT NULL | — | Nombre del modelo. |
+| catalogdescription | xml | NULL | — | Descripción para catálogo. |
+| instructions | xml | NULL | — | Instrucciones del modelo. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductModelIllustration
+#### ProductModelIllustration
 
-Relación entre modelos de producto e ilustraciones.
+Relaciona modelos de producto con ilustraciones.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductModelID | int | NOT NULL | PK, FK | Modelo de producto. |
-| IllustrationID | int | NOT NULL | PK, FK | Ilustración asociada. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productmodelid | integer | NOT NULL | PK, FK | Modelo asociado. |
+| illustrationid | integer | NOT NULL | PK, FK | Ilustración asociada. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductModelProductDescriptionCulture
+#### ProductModelProductDescriptionCulture
 
-Asocia modelos, descripciones e idiomas para contenido localizado.
+Relaciona modelos, descripciones e idiomas.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductModelID | int | NOT NULL | PK, FK | Modelo de producto. |
-| ProductDescriptionID | int | NOT NULL | PK, FK | Descripción del producto. |
-| CultureID | nchar(6) | NOT NULL | PK, FK | Cultura o idioma asociado. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productmodelid | integer | NOT NULL | PK, FK | Modelo asociado. |
+| productdescriptionid | integer | NOT NULL | PK, FK | Descripción asociada. |
+| cultureid | char(6) | NOT NULL | PK, FK | Cultura o idioma. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductPhoto
+#### ProductPhoto
 
-Fotografías disponibles para los catálogos de productos.
+Fotografías disponibles para productos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductPhotoID | int | NOT NULL | PK | Identificador de la fotografía. |
-| ThumbNailPhoto | varbinary(max) | NULL | — | Imagen en miniatura. |
-| ThumbnailPhotoFileName | nvarchar(50) | NULL | — | Nombre del archivo de miniatura. |
-| LargePhoto | varbinary(max) | NULL | — | Imagen de tamaño grande. |
-| LargePhotoFileName | nvarchar(50) | NULL | — | Nombre del archivo de imagen grande. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productphotoid | integer | NOT NULL, secuencia | PK | Identificador de la fotografía. |
+| thumbnailphoto | bytea | NULL | — | Imagen en miniatura. |
+| thumbnailphotofilename | varchar(50) | NULL | — | Nombre del archivo miniatura. |
+| largephoto | bytea | NULL | — | Imagen de gran tamaño. |
+| largephotofilename | varchar(50) | NULL | — | Nombre del archivo grande. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductProductPhoto
+#### ProductProductPhoto
 
-Asocia productos con fotografías e identifica la imagen principal.
+Relaciona productos con fotografías.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductID | int | NOT NULL | PK, FK | Producto asociado. |
-| ProductPhotoID | int | NOT NULL | PK, FK | Fotografía asociada. |
-| Primary | bit | NOT NULL, DEFAULT 0 | — | Indica si es la fotografía principal. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productid | integer | NOT NULL | PK, FK | Producto asociado. |
+| productphotoid | integer | NOT NULL | PK, FK | Fotografía asociada. |
+| primary | Flag | NOT NULL, DEFAULT false | — | Indica si es la imagen principal. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductSubcategory
+#### ProductReview
 
-Subcategorías dentro de una categoría de productos.
+Opiniones y calificaciones de clientes sobre productos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductSubcategoryID | int | NOT NULL | PK | Identificador de la subcategoría. |
-| ProductCategoryID | int | NOT NULL | FK | Categoría principal. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre de la subcategoría. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| productreviewid | integer | NOT NULL, secuencia | PK | Identificador de la revisión. |
+| productid | integer | NOT NULL | FK | Producto evaluado. |
+| reviewername | Name | NOT NULL | — | Nombre del revisor. |
+| reviewdate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de revisión. |
+| emailaddress | varchar(50) | NOT NULL | — | Correo del revisor. |
+| rating | integer | NOT NULL | — | Calificación otorgada. |
+| comments | varchar(3850) | NULL | — | Comentario del revisor. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ProductVendor
+#### ScrapReason
 
-Relación entre productos y proveedores.
+Motivos por los que se desechan productos durante la producción.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ProductID | int | NOT NULL | PK, FK | Producto asociado. |
-| BusinessEntityID | int | NOT NULL | PK, FK | Proveedor asociado. |
-| AverageLeadTime | int | NOT NULL, mayor o igual que 0 | — | Tiempo promedio de entrega en días. |
-| StandardPrice | money | NOT NULL, mayor o igual que 0 | — | Precio estándar del proveedor. |
-| LastReceiptCost | money | NULL | — | Costo de la última recepción. |
-| LastReceiptDate | datetime | NULL | — | Fecha de la última recepción. |
-| MinOrderQty | int | NOT NULL, mayor o igual que 0 | — | Cantidad mínima de pedido. |
-| MaxOrderQty | int | NOT NULL | — | Cantidad máxima de pedido. |
-| OnOrderQty | int | NULL, mayor o igual que 0 | — | Cantidad actualmente solicitada. |
-| UnitMeasureCode | nchar(3) | NOT NULL | FK | Unidad de medida. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| scrapreasonid | smallint | NOT NULL, secuencia | PK | Identificador del motivo. |
+| name | Name | NOT NULL | — | Nombre del motivo de descarte. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### PurchaseOrderDetail
+#### TransactionHistory
 
-Líneas individuales de una orden de compra.
+Historial activo de movimientos de inventario.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| PurchaseOrderID | int | NOT NULL | PK, FK | Orden de compra asociada. |
-| PurchaseOrderDetailID | int | NOT NULL | PK | Identificador de la línea. |
-| DueDate | datetime | NOT NULL | — | Fecha esperada de entrega. |
-| OrderQty | smallint | NOT NULL, mayor que 0 | — | Cantidad solicitada. |
-| ProductID | int | NOT NULL | FK | Producto solicitado. |
-| UnitPrice | money | NOT NULL, mayor o igual que 0 | — | Precio unitario. |
-| LineTotal | decimal | COMPUTED | — | Total calculado de la línea. |
-| ReceivedQty | decimal(8,2) | NOT NULL, mayor o igual que 0 | — | Cantidad recibida. |
-| RejectedQty | decimal(8,2) | NOT NULL, mayor o igual que 0 | — | Cantidad rechazada. |
-| StockedQty | decimal(9,2) | COMPUTED | — | Cantidad almacenada. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| transactionid | integer | NOT NULL, secuencia | PK | Identificador de la transacción. |
+| productid | integer | NOT NULL | FK | Producto involucrado. |
+| referenceorderid | integer | NOT NULL | — | Orden de referencia. |
+| referenceorderlineid | integer | NOT NULL, DEFAULT 0 | — | Línea de referencia. |
+| transactiondate | timestamp | NOT NULL, DEFAULT now() | — | Fecha del movimiento. |
+| transactiontype | char(1) | NOT NULL | — | Tipo de movimiento. |
+| quantity | integer | NOT NULL | — | Cantidad afectada. |
+| actualcost | numeric | NOT NULL | — | Costo real registrado. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### PurchaseOrderHeader
+#### TransactionHistoryArchive
 
-Encabezado de las órdenes de compra realizadas a proveedores.
+Archivo histórico de movimientos de inventario.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| PurchaseOrderID | int | NOT NULL | PK | Identificador de la orden. |
-| RevisionNumber | tinyint | NOT NULL, DEFAULT 0 | — | Número de revisión. |
-| Status | tinyint | NOT NULL, entre 1 y 4 | — | Estado de la orden. |
-| EmployeeID | int | NOT NULL | FK | Empleado que creó la orden. |
-| VendorID | int | NOT NULL | FK | Proveedor asociado. |
-| ShipMethodID | int | NOT NULL | FK | Método de envío. |
-| OrderDate | datetime | NOT NULL | — | Fecha de la orden. |
-| ShipDate | datetime | NULL | — | Fecha de envío. |
-| SubTotal | money | NOT NULL, mayor o igual que 0 | — | Subtotal. |
-| TaxAmt | money | NOT NULL, mayor o igual que 0 | — | Impuestos. |
-| Freight | money | NOT NULL, mayor o igual que 0 | — | Costo de transporte. |
-| TotalDue | money | COMPUTED | — | Total a pagar. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| transactionid | integer | NOT NULL | PK | Identificador archivado. |
+| productid | integer | NOT NULL | FK | Producto involucrado. |
+| referenceorderid | integer | NOT NULL | — | Orden de referencia. |
+| referenceorderlineid | integer | NOT NULL, DEFAULT 0 | — | Línea de referencia. |
+| transactiondate | timestamp | NOT NULL | — | Fecha del movimiento. |
+| transactiontype | char(1) | NOT NULL | — | Tipo de movimiento. |
+| quantity | integer | NOT NULL | — | Cantidad afectada. |
+| actualcost | numeric | NOT NULL | — | Costo real registrado. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### SalesOrderDetail
+#### UnitMeasure
 
-Líneas individuales de una orden de venta.
+Unidades de medida utilizadas por productos y componentes.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| SalesOrderID | int | NOT NULL | PK, FK | Orden de venta asociada. |
-| SalesOrderDetailID | int | NOT NULL | PK | Identificador de la línea. |
-| CarrierTrackingNumber | nvarchar(25) | NULL | — | Número de seguimiento del envío. |
-| OrderQty | smallint | NOT NULL, mayor que 0 | — | Cantidad vendida. |
-| ProductID | int | NOT NULL | FK | Producto vendido. |
-| SpecialOfferID | int | NOT NULL | FK | Oferta aplicada. |
-| UnitPrice | money | NOT NULL, mayor o igual que 0 | — | Precio unitario. |
-| UnitPriceDiscount | money | NOT NULL, mayor o igual que 0 | — | Descuento unitario. |
-| LineTotal | decimal | COMPUTED | — | Total calculado de la línea. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| unitmeasurecode | char(3) | NOT NULL | PK | Código de la unidad. |
+| name | Name | NOT NULL | — | Nombre de la unidad. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### SalesOrderHeader
+#### WorkOrder
 
-Encabezado de las órdenes de venta realizadas a clientes.
+Órdenes de trabajo para fabricar productos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| SalesOrderID | int | NOT NULL | PK | Identificador de la orden. |
-| RevisionNumber | tinyint | NOT NULL, DEFAULT 0 | — | Número de revisión. |
-| OrderDate | datetime | NOT NULL | — | Fecha de la orden. |
-| DueDate | datetime | NOT NULL | — | Fecha esperada de entrega. |
-| ShipDate | datetime | NULL | — | Fecha de envío. |
-| Status | tinyint | NOT NULL, entre 1 y 8 | — | Estado de la orden. |
-| OnlineOrderFlag | bit | NOT NULL, DEFAULT 1 | — | Indica si la orden se realizó en línea. |
-| SalesOrderNumber | nvarchar(25) | NOT NULL, UNIQUE | — | Número de orden de venta. |
-| PurchaseOrderNumber | nvarchar(25) | NULL | — | Número de orden de compra del cliente. |
-| AccountNumber | nvarchar(15) | NULL | — | Número de cuenta del cliente. |
-| CustomerID | int | NOT NULL | FK | Cliente asociado. |
-| SalesPersonID | int | NULL | FK | Vendedor asignado. |
-| TerritoryID | int | NULL | FK | Territorio de ventas. |
-| BillToAddressID | int | NOT NULL | FK | Dirección de facturación. |
-| ShipToAddressID | int | NOT NULL | FK | Dirección de envío. |
-| ShipMethodID | int | NOT NULL | FK | Método de envío. |
-| CreditCardID | int | NULL | FK | Tarjeta utilizada. |
-| CreditCardApprovalCode | varchar(15) | NULL | — | Código de aprobación. |
-| CurrencyRateID | int | NULL | FK | Tasa de cambio aplicada. |
-| SubTotal | money | NOT NULL, mayor o igual que 0 | — | Subtotal. |
-| TaxAmt | money | NOT NULL, mayor o igual que 0 | — | Impuestos. |
-| Freight | money | NOT NULL, mayor o igual que 0 | — | Costo de envío. |
-| TotalDue | money | COMPUTED | — | Total a pagar. |
-| Comment | nvarchar(128) | NULL | — | Comentarios adicionales. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| workorderid | integer | NOT NULL, secuencia | PK | Identificador de la orden. |
+| productid | integer | NOT NULL | FK | Producto a fabricar. |
+| orderqty | integer | NOT NULL | — | Cantidad solicitada. |
+| stockedqty | integer | NOT NULL, COMPUTED | — | Cantidad almacenada. |
+| scrappedqty | smallint | NOT NULL, DEFAULT 0 | — | Cantidad descartada. |
+| startdate | timestamp | NOT NULL | — | Fecha de inicio. |
+| enddate | timestamp | NULL | — | Fecha de finalización. |
+| duedate | timestamp | NOT NULL | — | Fecha de entrega esperada. |
+| scrapreasonid | smallint | NULL | FK | Motivo de descarte. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### SalesOrderHeaderSalesReason
+#### WorkOrderRouting
 
-Asocia órdenes de venta con los motivos de compra.
+Etapas de producción de una orden de trabajo.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| SalesOrderID | int | NOT NULL | PK, FK | Orden de venta asociada. |
-| SalesReasonID | int | NOT NULL | PK, FK | Motivo de venta asociado. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| workorderid | integer | NOT NULL | PK, FK | Orden de trabajo asociada. |
+| productid | integer | NOT NULL | — | Producto en producción. |
+| operationsequence | smallint | NOT NULL | PK | Secuencia de operación. |
+| locationid | smallint | NOT NULL | FK | Ubicación de la operación. |
+| scheduledstartdate | timestamp | NOT NULL | — | Inicio programado. |
+| scheduledenddate | timestamp | NOT NULL | — | Fin programado. |
+| actualstartdate | timestamp | NULL | — | Inicio real. |
+| actualenddate | timestamp | NULL | — | Fin real. |
+| actualresourcehrs | numeric(9,4) | NULL | — | Horas reales utilizadas. |
+| plannedcost | numeric | NOT NULL | — | Costo planificado. |
+| actualcost | numeric | NOT NULL | — | Costo real. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### SalesPerson
+### Esquema `sales`
+
+#### CountryRegionCurrency
+
+Relaciona países o regiones con monedas utilizadas.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| countryregioncode | varchar(3) | NOT NULL | PK, FK | País o región. |
+| currencycode | char(3) | NOT NULL | PK, FK | Moneda utilizada. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### CreditCard
+
+Tarjetas de crédito registradas para clientes.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| creditcardid | integer | NOT NULL, secuencia | PK | Identificador de la tarjeta. |
+| cardtype | varchar(50) | NOT NULL | — | Tipo de tarjeta. |
+| cardnumber | varchar(25) | NOT NULL | — | Número de tarjeta. |
+| expmonth | smallint | NOT NULL | — | Mes de expiración. |
+| expyear | smallint | NOT NULL | — | Año de expiración. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### Currency
+
+Catálogo de monedas.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| currencycode | char(3) | NOT NULL | PK | Código de moneda. |
+| name | Name | NOT NULL | — | Nombre de la moneda. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### CurrencyRate
+
+Tasas de cambio entre pares de monedas.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| currencyrateid | integer | NOT NULL, secuencia | PK | Identificador de la tasa. |
+| currencyratedate | timestamp | NOT NULL | — | Fecha de la tasa. |
+| fromcurrencycode | char(3) | NOT NULL | FK | Moneda de origen. |
+| tocurrencycode | char(3) | NOT NULL | FK | Moneda de destino. |
+| averagerate | numeric | NOT NULL | — | Tasa promedio. |
+| endofdayrate | numeric | NOT NULL | — | Tasa de cierre. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### Customer
+
+Clientes individuales o corporativos.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| customerid | integer | NOT NULL, secuencia | PK | Identificador del cliente. |
+| personid | integer | NULL | FK | Persona asociada, si aplica. |
+| storeid | integer | NULL | FK | Tienda asociada, si aplica. |
+| territoryid | integer | NULL | FK | Territorio de ventas. |
+| accountnumber | varchar(10) | NOT NULL | — | Número de cuenta. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### PersonCreditCard
+
+Relaciona personas con tarjetas de crédito.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| businessentityid | integer | NOT NULL | PK, FK | Persona asociada. |
+| creditcardid | integer | NOT NULL | PK, FK | Tarjeta asociada. |
+
+#### SalesOrderHeaderSalesReason
+
+Relaciona órdenes de venta con motivos comerciales.
+
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
+|---|---|---|---|---|
+| salesorderid | integer | NOT NULL | PK, FK | Orden asociada. |
+| salesreasonid | integer | NOT NULL | PK, FK | Motivo asociado. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
+
+#### SalesPerson
 
 Vendedores empleados por la empresa.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Identificador del vendedor. |
-| TerritoryID | int | NULL | FK | Territorio asignado. |
-| SalesQuota | money | NULL | — | Cuota de ventas. |
-| Bonus | money | NOT NULL, mayor o igual que 0 | — | Bonificación. |
-| CommissionPct | smallmoney | NOT NULL, entre 0 y 1 | — | Porcentaje de comisión. |
-| SalesYTD | money | NOT NULL, mayor o igual que 0 | — | Ventas acumuladas del año. |
-| SalesLastYear | money | NOT NULL, mayor o igual que 0 | — | Ventas del año anterior. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Vendedor asociado. |
+| territoryid | integer | NULL | FK | Territorio asignado. |
+| salesquota | numeric | NULL | — | Cuota de ventas. |
+| bonus | numeric | NOT NULL | — | Bonificación. |
+| commissionpct | numeric | NOT NULL | — | Porcentaje de comisión. |
+| salesytd | numeric | NOT NULL | — | Ventas acumuladas del año. |
+| saleslastyear | numeric | NOT NULL | — | Ventas del año anterior. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### SalesPersonQuotaHistory
+#### SalesPersonQuotaHistory
 
 Historial de cuotas asignadas a vendedores.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Vendedor asociado. |
-| QuotaDate | datetime | NOT NULL | PK | Fecha de asignación. |
-| SalesQuota | money | NOT NULL, mayor o igual que 0 | — | Cuota asignada. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Vendedor asociado. |
+| quotadate | timestamp | NOT NULL | PK | Fecha de asignación. |
+| salesquota | numeric | NOT NULL | — | Cuota asignada. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### SalesReason
+#### SalesReason
 
 Motivos comerciales asociados a las ventas.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| SalesReasonID | int | NOT NULL | PK | Identificador del motivo. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del motivo. |
-| ReasonType | nvarchar(50) | NOT NULL | — | Tipo de motivo. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| salesreasonid | integer | NOT NULL, secuencia | PK | Identificador del motivo. |
+| name | Name | NOT NULL | — | Nombre del motivo. |
+| reasontype | Name | NOT NULL | — | Tipo de motivo. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### SalesTaxRate
+#### SalesTaxRate
 
-Tasas de impuesto asociadas a una provincia o estado.
+Tasas de impuesto asociadas a provincias o estados.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| SalesTaxRateID | int | NOT NULL | PK | Identificador de la tasa. |
-| StateProvinceID | int | NOT NULL | FK | Provincia o estado. |
-| TaxType | tinyint | NOT NULL, entre 1 y 3 | — | Tipo de impuesto. |
-| TaxRate | smallmoney | NOT NULL, mayor o igual que 0 | — | Porcentaje de impuesto. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre de la tasa. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| salestaxrateid | integer | NOT NULL, secuencia | PK | Identificador de la tasa. |
+| stateprovinceid | integer | NOT NULL | FK | Provincia o estado. |
+| taxtype | smallint | NOT NULL | — | Tipo de impuesto. |
+| taxrate | numeric | NOT NULL | — | Porcentaje de impuesto. |
+| name | Name | NOT NULL | — | Nombre de la tasa. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### SalesTerritory
-
-Territorios geográficos utilizados en las ventas.
-
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
-|---|---|---|---|---|
-| TerritoryID | int | NOT NULL | PK | Identificador del territorio. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del territorio. |
-| CountryRegionCode | nvarchar(3) | NOT NULL | FK | País o región asociada. |
-| Group | nvarchar(50) | NOT NULL | — | Grupo comercial del territorio. |
-| SalesYTD | money | NOT NULL, mayor o igual que 0 | — | Ventas acumuladas del año. |
-| SalesLastYear | money | NOT NULL, mayor o igual que 0 | — | Ventas del año anterior. |
-| CostYTD | money | NOT NULL, mayor o igual que 0 | — | Costos acumulados del año. |
-| CostLastYear | money | NOT NULL, mayor o igual que 0 | — | Costos del año anterior. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
-
-### SalesTerritoryHistory
+#### SalesTerritoryHistory
 
 Historial de asignaciones de vendedores a territorios.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Vendedor asociado. |
-| TerritoryID | int | NOT NULL | PK, FK | Territorio asignado. |
-| StartDate | datetime | NOT NULL | PK | Inicio de la asignación. |
-| EndDate | datetime | NULL | — | Fin de la asignación. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| businessentityid | integer | NOT NULL | PK, FK | Vendedor asociado. |
+| territoryid | integer | NOT NULL | PK, FK | Territorio asignado. |
+| startdate | timestamp | NOT NULL | PK | Inicio de la asignación. |
+| enddate | timestamp | NULL | — | Fin de la asignación. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ScrapReason
+#### ShoppingCartItem
 
-Razones por las que se desechan productos durante la producción.
+Artículos agregados a carritos de compra en línea.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| ScrapReasonID | smallint | NOT NULL | PK | Identificador del motivo. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del motivo de descarte. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
+| shoppingcartitemid | integer | NOT NULL, secuencia | PK | Identificador del ítem. |
+| shoppingcartid | varchar(50) | NOT NULL | — | Identificador del carrito. |
+| quantity | integer | NOT NULL | — | Cantidad seleccionada. |
+| productid | integer | NOT NULL | FK | Producto agregado. |
+| datecreated | timestamp | NOT NULL, DEFAULT now() | — | Fecha de creación. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
 
-### ShipMethod
-
-Métodos de envío utilizados en compras y ventas.
-
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
-|---|---|---|---|---|
-| ShipMethodID | int | NOT NULL | PK | Identificador del método. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre del método de envío. |
-| ShipBase | money | NOT NULL, mayor o igual que 0 | — | Cargo base de envío. |
-| ShipRate | money | NOT NULL, mayor o igual que 0 | — | Tarifa adicional por unidad. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
-
-### ShoppingCartItem
-
-Productos agregados a un carrito de compra en línea.
-
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
-|---|---|---|---|---|
-| ShoppingCartItemID | int | NOT NULL | PK | Identificador del ítem. |
-| ShoppingCartID | nvarchar(50) | NOT NULL | — | Identificador del carrito. |
-| Quantity | int | NOT NULL, mayor que 0 | — | Cantidad seleccionada. |
-| ProductID | int | NOT NULL | FK | Producto agregado. |
-| DateCreated | datetime | NOT NULL | — | Fecha de creación del ítem. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
-
-### SpecialOffer
-
-Promociones aplicables a productos.
-
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
-|---|---|---|---|---|
-| SpecialOfferID | int | NOT NULL | PK | Identificador de la oferta. |
-| Description | nvarchar(255) | NOT NULL | — | Descripción de la promoción. |
-| DiscountPct | smallmoney | NOT NULL, entre 0 y 1 | — | Porcentaje de descuento. |
-| Type | nvarchar(50) | NOT NULL | — | Tipo de oferta. |
-| Category | nvarchar(50) | NOT NULL | — | Categoría de la oferta. |
-| StartDate | datetime | NOT NULL | — | Inicio de vigencia. |
-| EndDate | datetime | NOT NULL | — | Fin de vigencia. |
-| MinQty | int | NOT NULL, mayor o igual que 0 | — | Cantidad mínima requerida. |
-| MaxQty | int | NULL | — | Cantidad máxima permitida. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
-
-### SpecialOfferProduct
-
-Productos incluidos en una oferta especial.
-
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
-|---|---|---|---|---|
-| SpecialOfferID | int | NOT NULL | PK, FK | Oferta asociada. |
-| ProductID | int | NOT NULL | PK, FK | Producto asociado. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
-
-### StateProvince
-
-Estados o provincias utilizados en direcciones y territorios.
-
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
-|---|---|---|---|---|
-| StateProvinceID | int | NOT NULL | PK | Identificador de la provincia o estado. |
-| StateProvinceCode | nchar(3) | NOT NULL | — | Código de provincia o estado. |
-| CountryRegionCode | nvarchar(3) | NOT NULL | FK | País asociado. |
-| IsOnlyStateProvinceFlag | bit | NOT NULL, DEFAULT 1 | — | Indica si el nombre corresponde únicamente a una provincia o estado. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre de la provincia o estado. |
-| TerritoryID | int | NOT NULL | FK | Territorio de ventas asociado. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
-
-### Store
+#### Store
 
 Tiendas asociadas a clientes corporativos.
 
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
+| Campo | Tipo PostgreSQL | Restricciones | Clave | Descripción |
 |---|---|---|---|---|
-| BusinessEntityID | int | NOT NULL | PK, FK | Identificador de la tienda. |
-| Name | nvarchar(50) | NOT NULL | — | Nombre de la tienda. |
-| SalesPersonID | int | NULL | FK | Vendedor asignado. |
-| Demographics | xml | NULL | — | Datos demográficos de la tienda. |
-| rowguid | uniqueidentifier | NOT NULL, UNIQUE, DEFAULT NEWID() | — | Identificador global único. |
-| ModifiedDate | datetime | NOT NULL | — | Fecha de última modificación. |
-
-### TransactionHistory
-
-Historial de movimientos de inventario de los productos.
-
-| Campo | Tipo de dato | Restricciones | Clave | Descripción |
-|---|---|---|---|---|
-| TransactionID | int | NOT NULL | PK | Identificador de la transacción. |
-| ProductID | int | NOT NULL | FK | Producto involucrado. |
-| ReferenceOrderID | int | NOT NULL | — | Orden de compra o venta relacionada. |
-| ReferenceOrderLineID | int | NOT NULL | — | Línea de la orden relacionada. |
+| businessentityid | integer | NOT NULL | PK, FK | Identificador de la tienda. |
+| name | Name | NOT NULL | — | Nombre de la tienda. |
+| salespersonid | integer | NULL | FK | Vendedor asignado. |
+| demographics | xml | NULL | — | Datos demográficos de la tienda. |
+| rowguid | uuid | NOT NULL, DEFAULT uuid_generate_v1() | — | Identificador global único. |
+| modifieddate | timestamp | NOT NULL, DEFAULT now() | — | Fecha de última modificación. |
