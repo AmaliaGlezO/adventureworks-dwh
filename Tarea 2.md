@@ -16,7 +16,10 @@ La fuente de datos **Adventureworks** en **PostgreSQL** fue cargada desde el rep
 
 ### Modelo conceptual
 
-![Modelo conceptual](./imgs/merx.png)
+![Modelo conceptual](./imgs/merx.drawio.png)
+
+
+
 
 ### Catálogo de datos: 
 La base contiene 68 tablas en cinco esquemas, pero para las dos decisiones que timamos (D2 y D10) con el análisis realizado en `data-analysis.ipynb` se seleccionaron estas nueve tablas:
