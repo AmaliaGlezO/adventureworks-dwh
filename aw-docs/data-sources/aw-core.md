@@ -12,6 +12,101 @@ Una representación conceptual de la fuente de datos mediante el Modelo Entidad 
 
 Una representación lógica del modelo de datos de AdventureWorks.
 
+```mermaid
+%%{init: {'flowchart': {'curve': 'linear'}}}%%
+erDiagram
+    PRODUCTCATEGORY ||--o{ PRODUCTSUBCATEGORY : "1 a N"
+    PRODUCTSUBCATEGORY |o--o{ PRODUCT : "1 a N"
+    PRODUCT ||--o{ PRODUCTINVENTORY : "1 a N"
+    SPECIALOFFER ||--o{ SPECIALOFFERPRODUCT : "1 a N"
+    PRODUCT ||--o{ SPECIALOFFERPRODUCT : "1 a N"
+    SALESTERRITORY |o--o{ SALESORDERHEADER : "1 a N"
+    SALESORDERHEADER ||--|{ SALESORDERDETAIL : "1 a N"
+    SPECIALOFFERPRODUCT |o--o{ SALESORDERDETAIL : "oferta y producto"
+
+    PRODUCTCATEGORY {
+        int productcategoryid PK
+        varchar name
+        timestamp modifieddate
+    }
+
+    PRODUCTSUBCATEGORY {
+        int productsubcategoryid PK
+        int productcategoryid FK
+        varchar name
+        timestamp modifieddate
+    }
+
+    PRODUCT {
+        int productid PK
+        varchar name
+        varchar productnumber
+        numeric standardcost
+        numeric listprice
+        int productsubcategoryid FK
+        timestamp sellstartdate
+        timestamp modifieddate
+    }
+
+    PRODUCTINVENTORY {
+        int productid PK, FK
+        smallint locationid PK, FK
+        varchar shelf PK
+        smallint bin PK
+        smallint quantity
+        timestamp modifieddate
+    }
+
+    SPECIALOFFER {
+        int specialofferid PK
+        varchar description
+        numeric discountpct
+        timestamp startdate
+        timestamp enddate
+        timestamp modifieddate
+    }
+
+    SPECIALOFFERPRODUCT {
+        int specialofferid PK, FK
+        int productid PK, FK
+        timestamp modifieddate
+    }
+
+    SALESTERRITORY {
+        int territoryid PK
+        varchar name
+        varchar countryregioncode FK
+        varchar group
+        timestamp modifieddate
+    }
+
+    SALESORDERHEADER {
+        int salesorderid PK
+        timestamp orderdate
+        smallint status
+        boolean onlineorderflag
+        int customerid FK
+        int territoryid FK
+        int shipmethodid FK
+        numeric totaldue
+        timestamp modifieddate
+    }
+
+    SALESORDERDETAIL {
+        int salesorderid PK, FK
+        int salesorderdetailid PK
+        smallint orderqty
+        int productid FK
+        int specialofferid FK
+        numeric unitprice
+        numeric unitpricediscount
+        numeric linetotal
+        timestamp modifieddate
+    }
+```
+
+
+
 ## Catálogo de datos
 
 La fuente de datos **Adventureworks** en **PostgreSQL** fue cargada desde el repositorio `adventure-works-postgres` / script `install.sql` de Lorin Thwaits, basado en AdventureWorks 2014 OLTP. Contiene **68 tablas** repartidas en cinco esquemas:
@@ -22,7 +117,7 @@ La fuente de datos **Adventureworks** en **PostgreSQL** fue cargada desde el rep
 * `purchasing` (5 tablas)
 * `sales` (19 tablas)
 
-<!-- Las tablas siguientes corresponden al catálogo heredado y no representan el conjunto limitado utilizado en el análisis actual. -->
+
 
 ### Alcance exacto del análisis
 
