@@ -316,7 +316,7 @@ erDiagram
 
     DIM_PRODUCTO {
         int sk_producto PK
-        int productid NK
+        int productid UK
         varchar productnumber
         varchar nombre_producto
         varchar categoria
@@ -338,7 +338,7 @@ erDiagram
 
     DIM_TERRITORIO {
         int sk_territorio PK
-        int territoryid NK
+        int territoryid UK
         varchar nombre_territorio
         varchar pais_region_code
         varchar grupo_region
@@ -346,7 +346,7 @@ erDiagram
 
     DIM_OFERTA_ESPECIAL {
         int sk_oferta PK
-        int specialofferid NK
+        int specialofferid UK
         varchar descripcion_oferta
         varchar tipo_oferta
         varchar categoria_oferta
@@ -432,6 +432,37 @@ Cada transformación responde a un problema concreto de los datos operacionales 
 * *Transformación:* Convertir fechas a `::date` para obtener `sk_fecha` (`YYYYMMDD`) y clasificar `estado_ciclo_vida` (*Vigente*, *Fin de venta*, *Descontinuado*) a partir de `sellenddate` y `discontinueddate`.
 * *Resultado esperado:* Cruces temporales uniformes y filtros claros de vigencia para D2 y D10.
 
+
+---
+
+## 8.7 Procesamiento de dimensiones
+
+El procesamiento de dimensiones toma las entidades limpias del Data Warehouse empresarial (`dwh_producto`, `dwh_territorio`, `dwh_oferta_especial` y el calendario generado para `Dim_Tiempo`) y las carga en el modelo dimensional de forma ordenada y reproducible:
+
+1. **Extracción y limpieza:** Se leen los registros validados desde el DWH empresarial, verificando unicidad por clave natural (`productid`, `territoryid`, `specialofferid`, `fecha`), estandarizando textos y asegurando la existencia de miembros por defecto (como *"Sin categoría"*, *"Sin subcategoría"* o *"Sin territorio"*) para evitar claves huérfanas al cargar los hechos.
+2. **Asignación de claves sustitutas (`sk_*`):** A cada miembro nuevo se le asigna un identificador entero autogenerado (`sk_producto`, `sk_territorio`, `sk_oferta`, `sk_fecha` en formato `YYYYMMDD`), conservando la clave natural (`NK`) del origen como atributo de referencia y trazabilidad.
+3. **Estrategia ante cambios en los datos (Slowly Changing Dimensions - SCD):**
+* **SCD Tipo 1 (sobrescritura directa):** Se aplica en `Dim_Territorio` y en atributos descriptivos estáticos de `Dim_Producto` (como correcciones ortográficas en el nombre o jerarquía de categoría/subcategoría), donde interesa reflejar el estado vigente sin duplicar filas.
+* **SCD Tipo 2 (conservación de historial con vigencia):** Se aplica cuando cambian `costo_estandar` (`standardcost`), `precio_lista` (`listprice`) o `estado_ciclo_vida` en `Dim_Producto`, registrando fechas de vigencia (`fecha_desde`, `fecha_hasta`) y un indicador `es_registro_actual`. Esto permite analizar en **D2** y **D10** qué costo o precio tenía el producto al momento de aplicarse una oferta o evaluarse su margen histórico.
+
+
+
+---
+
+## 8.8 Procesamiento de hechos
+
+El procesamiento de las tablas de hechos (`Fact_Ventas_Ofertas` y `Fact_Inventario_Rentabilidad`) se ejecuta siempre **después** de actualizar las dimensiones para garantizar la integridad referencial:
+
+1. **Origen y granularidad:**
+* `Fact_Ventas_Ofertas` parte de `dwh_venta_detalle` respetando la granularidad de una fila por línea de orden de venta (`salesorderid` + `salesorderdetailid`).
+* `Fact_Inventario_Rentabilidad` parte de `dwh_inventario_stock` cruzado con las agregaciones periódicas de `dwh_venta_detalle`, consolidando una fila por producto (`productid`) y fecha de corte.
+
+
+2. **Búsqueda de claves dimensionales (Lookups):** Para cada registro de hecho se buscan las claves sustitutas vigentes en las dimensiones (`sk_fecha`, `sk_producto`, `sk_territorio`, `sk_oferta`) cruzando por sus claves naturales (`orderdate`, `productid`, `territoryid`, `specialofferid`).
+3. **Cálculo de medidas:** Se transfieren las medidas aditivas ya validadas (`unidades_vendidas`, `ingreso_bruto`, `monto_descuento`, `ingreso_neto`, `costo_total_vendido`, `margen_bruto`) y, en el caso de inventario y rentabilidad periódica, se consolidan `unidades_stock`, `valor_inventario` e `indice_rotacion`.
+4. **Tratamiento de registros incompletos o con errores:**
+* Si falta un atributo opcional (por ejemplo, `territoryid` nulo en `salesorderheader`), el lookup asigna automáticamente la `sk_territorio` del miembro reservado *"Sin territorio"* para no perder la venta.
+* Si un registro presenta claves críticas inexistentes (`productid` no encontrado en `Dim_Producto`) o valores inválidos (`orderqty <= 0` o `quantity < 0`), el registro **no se inserta** en la tabla de hechos; se desvía a una **tabla de cuarentena/auditoría** con el motivo del rechazo y la fecha de carga para su revisión posterior.
 
 ---
 
