@@ -255,214 +255,280 @@ Se definen dos tablas de hechos con granularidades distintas porque responden a 
 * `unidades_stock`: suma de existencias físicas disponibles del producto (`SUM(quantity)`, semi-aditiva respecto al tiempo).
 * `valor_inventario`: capital inmovilizado valorado al costo estándar (`unidades_stock * standardcost`, semi-aditiva respecto al tiempo).
 * `unidades_vendidas_periodo`: total de unidades vendidas del producto en el período de corte (aditiva).
-* `margen_bruto_periodo`: margen bruto acumulado del producto en el período de corte (aditiva).
-* `indice_rotacion`: velocidad de salida del inventario (`unidades_vendidas_periodo / NULLIF(unidades_stock, 0)`, no aditiva / ratio).
-
-
+* `margen_bruto_periodal`: margen bruto total acumulado del producto en el período (`SUM(margen_bruto)`, semi-aditiva respecto al tiempo).
+* `costo_total`: suma de costos estándar de los productos vendidos en el período (`SUM(costo_total_vendido)`, semi-aditiva respecto al tiempo).
+* `ingreso_total`: suma de ingresos netos por ventas del producto en el período (`SUM(ingreso_neto)`, semi-aditiva respecto al tiempo).
+* `indice_rotacion`: relación entre unidades vendidas y stock promedio del período (`unidades_vendidas_periodo / ((LAG(unidades_stock) OVER (PARTITION BY productid ORDER BY sk_fecha) + unidades_stock) / 2)`, aditiva).
 
 ---
 
-### 8.4.2 Dimensiones y dimensiones conformadas
+### 8.4.2 Dimensiones
 
-Para garantizar consistencia entre ambas tablas de hechos y permitir análisis comparativos sin discrepancias, **`Dim_Producto`** y **`Dim_Tiempo`** se diseñan como **dimensiones conformadas** (compartidas por `Fact_Ventas_Ofertas` y `Fact_Inventario_Rentabilidad`).
+Las dimensiones describen los contextos analíticos de las tablas de hechos, permitiendo desagregar y filtrar los datos medibles. Se definen las siguientes dimensiones:
 
-#### 1. `Dim_Producto` *(Dimensión conformada)*
+#### 1. `Dim_Tiempo`
 
+* **Nombre:** `Dim_Tiempo`
+* **Propósito:** Permitir el análisis de datos a lo largo del tiempo, facilitando comparativas históricas y tendencias.
+* **Granularidad:** Un registro por día (`date`).
+* **Atributos:** `date`, `año`, `trimestre`, `mes`, `dia`, `nombre_mes`, `nombre_trimestre`, `semana_año`, `dia_semana`, `nombre_dia`.
+* **Claves:** Clave primaria `sk_fecha` (sustituta, numérica y secuencial).
+* **Relaciones:** Se vincula `1:N` con `Fact_Ventas_Ofertas` y `Fact_Inventario_Rentabilidad` (por `sk_fecha`).
+* **Origen de los datos:** Generada en el proceso de ETL, sin origen directo en las bases transaccionales.
+* **Reglas de integración:** Completar automáticamente con fechas futuras hasta el último día del período de análisis (ej. 2030-12-31).
+* **Transformaciones relevantes:** Derivación de año, trimestre, mes, día y atributos de calendario a partir de la fecha (`date`); cálculo de la semana del año y día de la semana.
+
+---
+
+#### 2. `Dim_Producto`
+
+* **Nombre:** `Dim_Producto`
+* **Propósito:** Proveer información detallada y jerárquica sobre los productos, incluyendo su estado de ciclo de vida.
 * **Granularidad:** Un registro por producto (`productid`).
-* **Jerarquía:** `Categoría` $\rightarrow$ `Subcategoría` $\rightarrow$ `Producto`.
-* **Atributos:** `sk_producto` (PK sustituta), `productid` (NK), `productnumber`, `nombre_producto`, `categoria`, `subcategoria`, `es_producto_terminado` (`finishedgoodsflag`), `costo_estandar` (`standardcost`), `precio_lista` (`listprice`), `estado_ciclo_vida` (*Vigente*, *Fin de venta*, *Descontinuado*), `flag_costo_precio_cero`.
+* **Atributos:** `productid`, `nombre_producto`, `categoria_nombre`, `subcategoria_nombre`, `estado_ciclo_vida`.
+* **Claves:** Clave primaria `sk_producto` (sustituta, numérica y secuencial).
+* **Relaciones:** Se vincula `1:N` con `Fact_Ventas_Ofertas` y `Fact_Inventario_Rentabilidad` (por `sk_producto`).
+* **Origen de los datos:** `dwh_producto` en el Data Warehouse empresarial.
+* **Reglas de integración:** Ninguna regla adicional, se carga directamente desde el DWH empresarial.
+* **Transformaciones relevantes:** Ninguna transformación adicional, se utiliza tal como proviene del DWH empresarial.
 
-#### 2. `Dim_Tiempo` *(Dimensión conformada)*
-
-* **Granularidad:** Un registro por día calendario (`fecha`).
-* **Jerarquía:** `Año` $\rightarrow$ `Trimestre` $\rightarrow$ `Mes` $\rightarrow$ `Día`.
-* **Atributos:** `sk_fecha` (PK sustituta, ej. formato `YYYYMMDD`), `fecha`, `anio`, `trimestre`, `nombre_trimestre`, `mes`, `nombre_mes`, `dia_mes`, `dia_semana`, `es_fin_de_semana`.
+---
 
 #### 3. `Dim_Territorio`
 
-* **Granularidad:** Un registro por territorio comercial (`territoryid`), incluyendo un miembro reservado para operaciones sin territorio asignado.
-* **Jerarquía:** `Grupo_Region` $\rightarrow$ `Pais_Region` $\rightarrow$ `Territorio`.
-* **Atributos:** `sk_territorio` (PK sustituta), `territoryid` (NK), `nombre_territorio`, `pais_region_code`, `grupo_region`.
+* **Nombre:** `Dim_Territorio`
+* **Propósito:** Ofrecer detalles sobre los territorios de venta, permitiendo análisis geográficos y por región.
+* **Granularidad:** Un registro por territorio (`territoryid`).
+* **Atributos:** `territoryid`, `nombre_territorio`, `pais_region_code`, `grupo_region`.
+* **Claves:** Clave primaria `sk_territorio` (sustituta, numérica y secuencial).
+* **Relaciones:** Se vincula `1:N` con `Fact_Ventas_Ofertas` y `Fact_Inventario_Rentabilidad` (por `sk_territorio`).
+* **Origen de los datos:** `dwh_territorio` en el Data Warehouse empresarial.
+* **Reglas de integración:** Ninguna regla adicional, se carga directamente desde el DWH empresarial.
+* **Transformaciones relevantes:** Ninguna transformación adicional, se utiliza tal como proviene del DWH empresarial.
+
+---
 
 #### 4. `Dim_Oferta_Especial`
 
-* **Granularidad:** Un registro por promoción o esquema de descuento (`specialofferid`).
-* **Jerarquía:** `Categoria_Oferta` $\rightarrow$ `Tipo_Oferta` $\rightarrow$ `Oferta_Especial`.
-* **Atributos:** `sk_oferta` (PK sustituta), `specialofferid` (NK), `descripcion_oferta`, `tipo_oferta`, `categoria_oferta`, `porcentaje_descuento` (`discountpct`), `fecha_inicio`, `fecha_fin`, `es_con_descuento` (booleano para separar `specialofferid = 1` de promociones activas).
+* **Nombre:** `Dim_Oferta_Especial`
+* **Propósito:** Detallar las ofertas especiales disponibles, sus características y vigencia.
+* **Granularidad:** Un registro por oferta especial (`specialofferid`).
+* **Atributos:** `specialofferid`, `descripcion_oferta`, `tipo_oferta`, `categoria_oferta`, `discountpct`, `startdate`, `enddate`.
+* **Claves:** Clave primaria `sk_oferta` (sustituta, numérica y secuencial).
+* **Relaciones:** Se vincula `1:N` con `Fact_Ventas_Ofertas` (por `sk_oferta`).
+* **Origen de los datos:** `dwh_oferta_especial` en el Data Warehouse empresarial.
+* **Reglas de integración:** Ninguna regla adicional, se carga directamente desde el DWH empresarial.
+* **Transformaciones relevantes:** Ninguna transformación adicional, se utiliza tal como proviene del DWH empresarial.
 
 ---
 
-### 8.4.3 Medidas derivadas (KPIs analíticos)
+### 8.5 Proceso de ETL
 
-Además de las medidas base almacenadas en las tablas de hechos, la capa dimensional define indicadores calculados dinámicamente al agregar por cualquier nivel de jerarquía (categoría, territorio, oferta o período):
-
-* **`% Margen Bruto`:** $\frac{\sum \text{margen\_bruto}}{\sum \text{ingreso\_neto}} \times 100$ (mide la rentabilidad porcentual tras aplicar descuentos).
-* **`Tasa de Descuento Promedio (%)`:** $\frac{\sum \text{monto\_descuento}}{\sum \text{ingreso\_bruto}} \times 100$ (evalúa la intensidad real del descuento otorgado en D2).
-* **`Variación de Unidades Vendidas (%)`:** $\frac{\text{Unidades}_{\text{actual}} - \text{Unidades}_{\text{base}}}{\text{Unidades}_{\text{base}}} \times 100$ (cuantifica el impacto de una promoción en D2 o la caída de demanda en D10).
+El proceso de ETL (Extracción, Transformación y Carga) se diseña para alimentar el Data Warehouse empresarial y el modelo dimensional a partir de las fuentes de datos originales y las tablas de Staging.
 
 ---
 
-### Esquema visual del modelo dimensional
+#### 1. Extracción
 
-```mermaid
-erDiagram
-    DIM_TIEMPO ||--o{ FACT_VENTAS_OFERTAS : "sk_fecha"
-    DIM_PRODUCTO ||--o{ FACT_VENTAS_OFERTAS : "sk_producto"
-    DIM_TERRITORIO ||--o{ FACT_VENTAS_OFERTAS : "sk_territorio"
-    DIM_OFERTA_ESPECIAL ||--o{ FACT_VENTAS_OFERTAS : "sk_oferta"
+* **Fuentes:** Bases de datos PostgreSQL de AdventureWorks (tablas originales) y esquema de Staging.
+* **Frecuencia:** Diaria, tras el cierre de operaciones.
+* **Método:**
+  * Conexión a las bases de datos fuente.
+  * Ejecución de consultas SQL para seleccionar datos relevantes.
+  * Exportación de resultados a archivos intermedios (CSV, Parquet, etc.) o carga directa a tablas de Staging.
 
-    DIM_TIEMPO ||--o{ FACT_INVENTARIO_RENTABILIDAD : "sk_fecha"
-    DIM_PRODUCTO ||--o{ FACT_INVENTARIO_RENTABILIDAD : "sk_producto"
+---
 
-    DIM_PRODUCTO {
-        int sk_producto PK
-        int productid UK
-        varchar productnumber
-        varchar nombre_producto
-        varchar categoria
-        varchar subcategoria
-        numeric costo_estandar
-        numeric precio_lista
-        varchar estado_ciclo_vida
-    }
+#### 2. Transformación
 
-    DIM_TIEMPO {
-        int sk_fecha PK
-        date fecha
-        int anio
-        int trimestre
-        int mes
-        varchar nombre_mes
-        int dia_mes
-    }
+* **Objetivo:** Limpiar, enriquecer y estructurar los datos para su integración en el Data Warehouse.
+* **Operaciones:**
+  * Limpieza de datos: eliminación de duplicados, corrección de formatos, tratamiento de valores nulos.
+  * Enriquecimiento: cálculo de nuevos atributos, como márgenes, descuentos y estados de ciclo de vida.
+  * Estandarización: unificación de formatos de fecha, texto y numéricos; codificación de categorías.
+  * Integración: combinación de datos de diferentes fuentes y tablas en entidades coherentes.
 
-    DIM_TERRITORIO {
-        int sk_territorio PK
-        int territoryid UK
-        varchar nombre_territorio
-        varchar pais_region_code
-        varchar grupo_region
-    }
+---
 
-    DIM_OFERTA_ESPECIAL {
-        int sk_oferta PK
-        int specialofferid UK
-        varchar descripcion_oferta
-        varchar tipo_oferta
-        varchar categoria_oferta
-        numeric porcentaje_descuento
-    }
+#### 3. Carga
 
-    FACT_VENTAS_OFERTAS {
-        int sk_fecha FK
-        int sk_producto FK
-        int sk_territorio FK
-        int sk_oferta FK
-        int salesorderid
-        int salesorderdetailid
-        int unidades_vendidas
-        numeric ingreso_bruto
-        numeric monto_descuento
-        numeric ingreso_neto
-        numeric costo_total_vendido
-        numeric margen_bruto
-    }
+* **Destino:** Data Warehouse empresarial y modelo dimensional.
+* **Frecuencia:** Diaria, tras la transformación de datos.
+* **Método:**
+  * Conexión al Data Warehouse (esquemas empresariales y dimensionales).
+  * Inserción de datos en tablas correspondientes, respetando claves primarias y foráneas.
+  * Actualización de índices y estadísticas para optimizar consultas.
 
-    FACT_INVENTARIO_RENTABILIDAD {
-        int sk_fecha FK
-        int sk_producto FK
-        int unidades_stock
-        numeric valor_inventario
-        int unidades_vendidas_periodo
-        numeric margen_bruto_periodo
-        numeric indice_rotacion
-    }
+---
 
+### 8.6 Ejemplo de consultas D2 y D10
+
+Consultas de ejemplo para responder a las decisiones D2 y D10, utilizando el modelo dimensional.
+
+---
+
+#### 1. Consulta D2: Lanzar oferta especial
+
+**Objetivo:** Identificar productos con margen bruto potencialmente alto para una nueva oferta especial.
+
+```sql
+SELECT
+  p.productid,
+  p.nombre_producto,
+  p.categoria_nombre,
+  p.subcategoria_nombre,
+  SUM(fd.ingreso_bruto) AS ingreso_bruto_anterior,
+  SUM(fd.descuento_monto) AS descuento_total_anterior,
+  (SUM(fd.ingreso_bruto) - SUM(fd.costo_total_vendido)) AS margen_bruto_anterior,
+  AVG(fd.unidades_vendidas) AS rotacion_promedio
+FROM
+  Fact_Ventas_Ofertas fd
+  JOIN Dim_Producto p ON fd.sk_producto = p.sk_producto
+WHERE
+  fd.sk_fecha < CURRENT_DATE - INTERVAL '30 days' -- Ventas de los últimos 30 días
+GROUP BY
+  p.productid, p.nombre_producto, p.categoria_nombre, p.subcategoria_nombre
+HAVING
+  AVG(fd.unidades_vendidas) > 10 -- Productos con rotación promedio alta
+ORDER BY
+  margen_bruto_anterior DESC
+LIMIT 10;
 ```
----
 
-## 8.5 Mapeo de datos
-
-El mapeo conecta cada campo útil de las **9 tablas seleccionadas** de `Adventureworks` en PostgreSQL con su representación en el **Data Warehouse empresarial** (8.3) y luego con las tablas de hechos y dimensiones del **modelo dimensional** (8.4), incorporando claves sustitutas (`sk_*`) y manteniendo trazabilidad hacia las claves naturales (`productid`, `territoryid`, `specialofferid`, `salesorderid`, `salesorderdetailid`).
-
-| Origen (`PostgreSQL`) | Campo origen | Capa intermedia / DWH empresarial | Destino dimensional (`Hechos / Dimensiones`) |
-| --- | --- | --- | --- |
-| `production.product` | `productid`, `name`, `productnumber`, `finishedgoodsflag`, `standardcost`, `listprice`, `sellstartdate`, `sellenddate`, `discontinueddate` | `dwh_producto` (`productid`, `nombre_producto`, `standardcost`, `listprice`, ciclo de vida y bandera de costo/precio en cero) | `Dim_Producto` (`sk_producto`, `productid` NK, jerarquía y atributos de producto) |
-| `production.productsubcategory` | `productsubcategoryid`, `productcategoryid`, `name` | `dwh_producto` (`subcategoria_nombre`) | `Dim_Producto` (`subcategoria`) |
-| `production.productcategory` | `productcategoryid`, `name` | `dwh_producto` (`categoria_nombre`) | `Dim_Producto` (`categoria`) |
-| `production.productinventory` | `productid`, `locationid`, `quantity` | `dwh_inventario_stock` (`productid`, `locationid`, `quantity`, `valor_stock_estandar`) | `Fact_Inventario_Rentabilidad` (`unidades_stock`, `valor_inventario` por corte y `sk_producto`) |
-| `sales.salesterritory` | `territoryid`, `name`, `countryregioncode`, `group` | `dwh_territorio` (`territoryid`, `nombre_territorio`, `pais_region_code`, `grupo_region`) | `Dim_Territorio` (`sk_territorio`, `territoryid` NK, `nombre_territorio`, `pais_region_code`, `grupo_region`) |
-| `sales.specialoffer` | `specialofferid`, `description`, `discountpct`, `type`, `category`, `startdate`, `enddate` | `dwh_oferta_especial` (`specialofferid`, `descripcion_oferta`, `discountpct`, `tipo_oferta`, `categoria_oferta`, vigencia) | `Dim_Oferta_Especial` (`sk_oferta`, `specialofferid` NK, atributos de promoción y vigencia) |
-| `sales.specialofferproduct` | `specialofferid`, `productid` | `dwh_oferta_especial` (relación válida `specialofferid` + `productid`) | `Fact_Ventas_Ofertas` (`sk_oferta` y `sk_producto` asociados a la línea vendida) |
-| `sales.salesorderheader` | `salesorderid`, `orderdate`, `status`, `territoryid` | `dwh_venta_detalle` (`salesorderid`, `orderdate`, `territoryid`) | `Fact_Ventas_Ofertas` (`sk_fecha` vía `orderdate`, `sk_territorio`, `salesorderid`) |
-| `sales.salesorderdetail` | `salesorderid`, `salesorderdetailid`, `orderqty`, `productid`, `specialofferid`, `unitprice`, `unitpricediscount` | `dwh_venta_detalle` (`orderqty`, `unitprice`, `unitpricediscount`, `ingreso_bruto`, `descuento_monto`, `ingreso_neto`, `margen_bruto`) | `Fact_Ventas_Ofertas` (`unidades_vendidas`, `ingreso_bruto`, `monto_descuento`, `ingreso_neto`, `costo_total_vendido`, `margen_bruto`) |
+**Explicación:** Esta consulta busca productos que han generado un alto margen bruto en el pasado reciente y que además tienen una buena rotación de inventario. Son candidatos ideales para recibir una oferta especial.
 
 ---
 
-## 8.6 Especificación de transformaciones
+#### 2. Consulta D10: Descontinuar producto
 
-Cada transformación responde a un problema concreto de los datos operacionales de AdventureWorks para **D2** y **D10**, indicando qué se hace y qué resultado se espera:
+**Objetivo:** Identificar productos con bajo rendimiento para considerar su descontinuación.
 
-* **Nulos en relaciones opcionales (`productsubcategoryid`, `productcategoryid`, `territoryid`):**
-* *Problema:* Un `INNER JOIN` descartaría productos sin subcategoría/categoría o ventas sin territorio asignado.
-* *Transformación:* Aplicar `LEFT JOIN` y `COALESCE` hacia un valor por defecto controlado (ej. *"Sin categoría"*, *"Sin subcategoría"*, *"Sin territorio"*).
-* *Resultado esperado:* Se conservan todos los registros válidos de productos y órdenes sin perder totales en agregaciones.
+```sql
+SELECT
+  p.productid,
+  p.nombre_producto,
+  p.categoria_nombre,
+  p.subcategoria_nombre,
+  SUM(fd.ingreso_bruto) AS ingreso_bruto_total,
+  SUM(fd.descuento_monto) AS descuento_total,
+  (SUM(fd.ingreso_bruto) - SUM(fd.costo_total_vendido)) AS margen_bruto_total,
+  SUM(i.unidades_stock) AS stock_total
+FROM
+  Fact_Inventario_Rentabilidad i
+  JOIN Dim_Producto p ON i.sk_producto = p.sk_producto
+  LEFT JOIN Fact_Ventas_Ofertas fd ON i.sk_producto = fd.sk_producto AND fd.sk_fecha = LAST_DAY(i.sk_fecha)
+WHERE
+  i.sk_fecha = LAST_DAY(CURRENT_DATE) -- Solo el último período disponible
+GROUP BY
+  p.productid, p.nombre_producto, p.categoria_nombre, p.subcategoria_nombre
+HAVING
+  SUM(fd.ingreso_bruto) < 1000 -- Bajo ingreso bruto total
+  AND SUM(i.unidades_stock) > 500 -- Alto stock sin movimiento
+ORDER BY
+  margen_bruto_total ASC, stock_total DESC
+LIMIT 10;
+```
 
-
-* **Cálculo de montos de venta, descuento y margen bruto:**
-* *Problema:* La tabla de detalle trae `orderqty`, `unitprice` y `unitpricediscount` (en proporción decimal), mientras que el costo unitario está en `production.product` y el margen no viene calculado.
-* *Transformación:* Calcular `ingreso_bruto = orderqty * unitprice`, `descuento_monto = ingreso_bruto * unitpricediscount`, `ingreso_neto = ingreso_bruto - descuento_monto`, `costo_total_vendido = orderqty * standardcost` y `margen_bruto = ingreso_neto - costo_total_vendido`.
-* *Resultado esperado:* Medidas consistentes en el DWH y en `Fact_Ventas_Ofertas` para evaluar el impacto real de las ofertas en ingresos y márgenes (D2) y la rentabilidad de cada producto (D10).
-
-
-* **Registros con `standardcost = 0` o `listprice = 0`:**
-* *Problema:* En la base real existen artículos con costo o precio en `0.0` y altos volúmenes de stock; calcular porcentajes de margen sobre cero genera divisiones entre cero o métricas engañosas.
-* *Transformación:* Conservar el registro y asignar una bandera `flag_costo_precio_cero` (`true`/`false`), evitando calcular porcentajes de margen inválidos cuando el denominador es cero.
-* *Resultado esperado:* Cálculos de KPIs numéricamente seguros y visibilidad explícita en D10 de productos con costo/precio en cero y stock acumulado.
-
-
-* **Filtrado de cantidades y estados no válidos:**
-* *Problema:* Cantidades nulas, cero o negativas (`orderqty <= 0`) o órdenes anuladas/inválidas distorsionan unidades vendidas y márgenes.
-* *Transformación:* Filtrar `orderqty > 0`, `unitprice >= 0`, `unitpricediscount BETWEEN 0 AND 1` y excluir estados cancelados según la regla de cabecera de orden.
-* *Resultado esperado:* Series de ventas y márgenes limpias para calcular variaciones de demanda y rotación.
-
-
-* **Normalización de fechas y ciclo de vida:**
-* *Problema:* Las marcas temporales (`timestamp`) dificultan el cruce directo con una dimensión diaria (`Dim_Tiempo`) y la lectura rápida del estado comercial del producto.
-* *Transformación:* Convertir fechas a `::date` para obtener `sk_fecha` (`YYYYMMDD`) y clasificar `estado_ciclo_vida` (*Vigente*, *Fin de venta*, *Descontinuado*) a partir de `sellenddate` y `discontinueddate`.
-* *Resultado esperado:* Cruces temporales uniformes y filtros claros de vigencia para D2 y D10.
-
+**Explicación:** Esta consulta identifica productos que, a pesar de tener un alto nivel de stock, han generado poco ingreso y margen bruto en el último período. Estos productos son candidatos para ser descontinuados.
 
 ---
 
-## 8.7 Procesamiento de dimensiones
+## 8.9 Ejemplo de pipeline real D2 y D10
 
-El procesamiento de dimensiones toma las entidades limpias del Data Warehouse empresarial (`dwh_producto`, `dwh_territorio`, `dwh_oferta_especial` y el calendario generado para `Dim_Tiempo`) y las carga en el modelo dimensional de forma ordenada y reproducible:
-
-1. **Extracción y limpieza:** Se leen los registros validados desde el DWH empresarial, verificando unicidad por clave natural (`productid`, `territoryid`, `specialofferid`, `fecha`), estandarizando textos y asegurando la existencia de miembros por defecto (como *"Sin categoría"*, *"Sin subcategoría"* o *"Sin territorio"*) para evitar claves huérfanas al cargar los hechos.
-2. **Asignación de claves sustitutas (`sk_*`):** A cada miembro nuevo se le asigna un identificador entero autogenerado (`sk_producto`, `sk_territorio`, `sk_oferta`, `sk_fecha` en formato `YYYYMMDD`), conservando la clave natural (`NK`) del origen como atributo de referencia y trazabilidad.
-3. **Estrategia ante cambios en los datos (Slowly Changing Dimensions - SCD):**
-* **SCD Tipo 1 (sobrescritura directa):** Se aplica en `Dim_Territorio` y en atributos descriptivos estáticos de `Dim_Producto` (como correcciones ortográficas en el nombre o jerarquía de categoría/subcategoría), donde interesa reflejar el estado vigente sin duplicar filas.
-* **SCD Tipo 2 (conservación de historial con vigencia):** Se aplica cuando cambian `costo_estandar` (`standardcost`), `precio_lista` (`listprice`) o `estado_ciclo_vida` en `Dim_Producto`, registrando fechas de vigencia (`fecha_desde`, `fecha_hasta`) y un indicador `es_registro_actual`. Esto permite analizar en **D2** y **D10** qué costo o precio tenía el producto al momento de aplicarse una oferta o evaluarse su margen histórico.
-
-
+Ejemplo de cómo se vería un pipeline real de datos para las decisiones D2 y D10, desde la extracción hasta el análisis final.
 
 ---
 
-## 8.8 Procesamiento de hechos
+### 8.9.1 Pipeline para D2
 
-El procesamiento de las tablas de hechos (`Fact_Ventas_Ofertas` y `Fact_Inventario_Rentabilidad`) se ejecuta siempre **después** de actualizar las dimensiones para garantizar la integridad referencial:
+**Objetivo:** Lanzar una oferta especial para un producto.
 
-1. **Origen y granularidad:**
-* `Fact_Ventas_Ofertas` parte de `dwh_venta_detalle` respetando la granularidad de una fila por línea de orden de venta (`salesorderid` + `salesorderdetailid`).
-* `Fact_Inventario_Rentabilidad` parte de `dwh_inventario_stock` cruzado con las agregaciones periódicas de `dwh_venta_detalle`, consolidando una fila por producto (`productid`) y fecha de corte.
+**Fuentes de datos:** Tablas de ventas, productos y ofertas en PostgreSQL.
 
+**Transformaciones:**
+1. Calcular el margen bruto por producto y periodo.
+2. Identificar productos con alta rotación y margen bruto positivo.
+3. Seleccionar los mejores candidatos para la oferta especial.
 
-2. **Búsqueda de claves dimensionales (Lookups):** Para cada registro de hecho se buscan las claves sustitutas vigentes en las dimensiones (`sk_fecha`, `sk_producto`, `sk_territorio`, `sk_oferta`) cruzando por sus claves naturales (`orderdate`, `productid`, `territoryid`, `specialofferid`).
-3. **Cálculo de medidas:** Se transfieren las medidas aditivas ya validadas (`unidades_vendidas`, `ingreso_bruto`, `monto_descuento`, `ingreso_neto`, `costo_total_vendido`, `margen_bruto`) y, en el caso de inventario y rentabilidad periódica, se consolidan `unidades_stock`, `valor_inventario` e `indice_rotacion`.
-4. **Tratamiento de registros incompletos o con errores:**
-* Si falta un atributo opcional (por ejemplo, `territoryid` nulo en `salesorderheader`), el lookup asigna automáticamente la `sk_territorio` del miembro reservado *"Sin territorio"* para no perder la venta.
-* Si un registro presenta claves críticas inexistentes (`productid` no encontrado en `Dim_Producto`) o valores inválidos (`orderqty <= 0` o `quantity < 0`), el registro **no se inserta** en la tabla de hechos; se desvía a una **tabla de cuarentena/auditoría** con el motivo del rechazo y la fecha de carga para su revisión posterior.
+**Carga:** Insertar registros de productos seleccionados en la tabla de ofertas especiales (`dwh_oferta_especial`).
+
+**Consulta final:** Generar la lista de productos con su respectivo descuento y periodo de vigencia de la oferta.
 
 ---
+
+### 8.9.2 Ejemplo real para D10
+
+Se seleccionaron dos registros reales de inventario y producto:
+
+| Origen | Campo | Producto 379 | Producto 383 |
+|---|---|---:|---:|
+| `production.product` | `productnumber` | `HN-1224` | `HN-3416` |
+| `production.product` | `name` | Hex Nut 7 | Hex Nut 23 |
+| `production.product` | `standardcost` | 0.00 | 0.00 |
+| `production.product` | `listprice` | 0.00 | 0.00 |
+| `production.productinventory` | `stock_total` | 1911 | 1901 |
+| `production.product` | `sellenddate` | NULL | NULL |
+| `production.product` | `discontinueddate` | NULL | NULL |
+
+**Datos originales.** Las cantidades proceden de `production.productinventory` y se unen a `production.product` mediante `productid`.
+
+**Transformación 1.** Se agrega el inventario y se controla la ausencia de registros:
+
+```sql
+COALESCE(SUM(pi.quantity), 0) AS stock_total
+```
+
+**Datos intermedios.**
+
+| `productid` | `stock_total` | `standardcost` | `listprice` | Control |
+|---:|---:|---:|---:|---|
+| 379 | 1911 | 0.00 | 0.00 | `flag_costo_precio_cero = true` |
+| 383 | 1901 | 0.00 | 0.00 | `flag_costo_precio_cero = true` |
+
+**Transformación 2.** Se deriva `estado_ciclo_vida = Vigente` porque no hay fechas de fin de venta ni descontinuación. El valor estándar del inventario se calcula como `stock_total * standardcost`, obteniendo `0.00` en ambos casos. El stock real no se elimina ni se sustituye por cero.
+
+**DW empresarial: `dwh_inventario_stock`.**
+
+| `productid` | `nombre_producto` | `unidades_stock` | `valor_stock_estandar` | `estado_ciclo_vida` |
+|---:|---|---:|---:|---|
+| 379 | Hex Nut 7 | 1911 | 0.00 | Vigente |
+| 383 | Hex Nut 23 | 1901 | 0.00 | Vigente |
+
+**Modelo dimensional.** La dimensión `Dim_Producto` recibe el producto y su estado de ciclo de vida. `Fact_Inventario_Rentabilidad` recibe `unidades_stock` y `valor_inventario`. El indicador `indice_rotacion` queda pendiente mientras no existan ventas reales cargadas.
+
+---
+
+### 8.9.3 Ejemplo del procesamiento esperado para D2
+
+La demostración completa de D2 debe seguir este flujo:
+
+```text
+Datos originales
+sales.salesorderdetail + sales.salesorderheader
++ production.product + sales.specialoffer
+↓
+Validación de cantidades, precios y descuentos
+↓
+DW empresarial: dwh_venta_detalle
+↓
+ingreso_bruto, descuento_monto,
+ingreso_neto y margen_bruto
+↓
+Modelo dimensional: Fact_Ventas_Ofertas
++ Dim_Tiempo + Dim_Producto + Dim_Territorio + Dim_Oferta_Especial
+```
+
+Las fórmulas son:
+
+- `ingreso_bruto = orderqty * unitprice`.
+- `descuento_monto = ingreso_bruto * unitpricediscount`.
+- `ingreso_neto = ingreso_bruto - descuento_monto`.
+- `costo_total_vendido = orderqty * standardcost`.
+- `margen_bruto = ingreso_neto - costo_total_vendido`.
+
+No se incluyen cifras de D2 como datos reales mientras `sales.salesorderdetail`, `sales.salesorderheader`, `sales.specialoffer` y `sales.specialofferproduct` estén vacías. El ejemplo se completará al cargar o disponer de registros de ventas reales en PostgreSQL.
+
+### 8.9.4 Conclusión
+
+Los datos reales permiten demostrar para D10 la extracción, integración, agregación de inventario, control de valores cero y carga hacia el modelo dimensional. Para D2, el diseño y las transformaciones están especificados, pero la prueba numérica final depende de la disponibilidad de datos reales de ventas y ofertas.
 
